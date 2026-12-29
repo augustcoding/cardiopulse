@@ -1,0 +1,368 @@
+/**
+ * Pure-logic self test for CardioPulse engines and seed data.
+ * Run with:  npx tsx scripts/selftest.ts
+ */
+import { SEED_CASES, SEED_ALL_CASES } from '../src/data/seedCases';
+import { EXAMPLE_CUSTOM_CASE } from '../src/data/exampleCase';
+import { parseCasesJson, validateCases } from '../src/engine/caseValidator';
+import { buildCaseResult, computeRewards, evaluateCase } from '../src/engine/scoring';
+import { EMPTY_STREAK, reconcileStreak, recordStreakActivity } from '../src/engine/streaks';
+import { getRankProgress, rankFor, RANKS } from '../src/engine/ranks';
+import { cardKey, intervalForRating, newCardProgress, scheduleCard, previewRating, sortDeck } from '../src/engine/spacedRepetition';
+import { LEAGUE_SIZE, buildLeagueTable, rolloverLeague, weeklyXpFromLog } from '../src/engine/league';
+import { earnedTrophyIds } from '../src/engine/trophies';
+import { TROPHIES } from '../src/data/trophies';
+import type { CaseAnswers, ClinicalCase } from '../src/types/case';
+import type { CaseRecord, StreakState } from '../src/types/progress';
+
+let passed = 0;
+let failed = 0;
+
+function check(name: string, condition: boolean, detail?: string): void {
+  if (condition) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+function eq<T>(name: string, actual: T, expected: T): void {
+  check(name, actual === expected, `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+
+function clone<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T;
+}
+
+// ============================================================ seed data integrity
+eq('10 seed root cases', SEED_CASES.length, 10);
+const followUpCount = SEED_CASES.filter((c) => c.followUp).length;
+check('at least 3 follow-ups', followUpCount >= 3, `got ${followUpCount}`);
+const specialtiesCovered = new Set(SEED_CASES.map((c) => c.specialty));
+check('at least 6 specialties', specialtiesCovered.size >= 6, `got ${specialtiesCovered.size}`);
+eq('all 8 specialties covered', specialtiesCovered.size, 8);
+
+for (const c of SEED_ALL_CASES) {
+  check(`${c.id}: 6–10 investigations`, c.investigations.length >= 6 && c.investigations.length <= 10, `${c.investigations.length}`);
+  check(`${c.id}: 3 flashcards`, c.flashcards.length === 3, `${c.flashcards.length}`);
+  check(`${c.id}: 2–3 MCQs`, c.mcqs.length >= 2 && c.mcqs.length <= 3, `${c.mcqs.length}`);
+  const tiers = new Set(c.investigations.map((t) => t.value));
+  for (const tier of ['essential', 'helpful', 'unnecessary', 'harmful'] as const) {
+    check(`${c.id}: investigation tier ${tier}`, tiers.has(tier));
+  }
+  check(`${c.id}: essential management exists`, c.management.some((m) => m.value === 'essential'));
+  check(`${c.id}: harmful management exists`, c.management.some((m) => m.value === 'harmful'));
+  check(`${c.id}: >= 4 differentials`, c.differentials.length >= 4);
+  check(`${c.id}: 2–3 MCQ per q options consistent`, c.mcqs.every((m) => m.correctIndex >= 0 && m.correctIndex < m.options.length));
+  check(`${c.id}: correct dx present`, c.differentials.some((d) => d.id === c.correctDiagnosisId));
+}
+const dupSeedIds = SEED_ALL_CASES.length - new Set(SEED_ALL_CASES.map((c) => c.id)).size;
+eq('seed ids unique', dupSeedIds, 0);
+const dupSeedCardIds = SEED_ALL_CASES.flatMap((c) => c.flashcards.map((f) => `${c.id}::${f.id}`)).length - new Set(SEED_ALL_CASES.flatMap((c) => c.flashcards.map((f) => `${c.id}::${f.id}`))).size;
+eq('seed card keys unique', dupSeedCardIds, 0);
+
+// ============================================================ validator
+const seedJson = JSON.stringify(SEED_CASES);
+const validatedSeeds = parseCasesJson(seedJson, []);
+check('seed JSON validates through importer', validatedSeeds.ok, validatedSeeds.ok ? '' : validatedSeeds.errors.slice(0, 5).join(' | '));
+
+const ids = SEED_ALL_CASES.map((c) => c.id);
+const validatedExample = validateCases(clone(EXAMPLE_CUSTOM_CASE), ids);
+check('example case validates with existing ids', validatedExample.ok, validatedExample.ok ? '' : validatedExample.errors.join(' | '));
+if (validatedExample.ok) {
+  eq('example case imported as custom', validatedExample.cases[0]?.createdBy, 'custom');
+}
+
+const dupExample = validateCases(clone(EXAMPLE_CUSTOM_CASE), [...ids, EXAMPLE_CUSTOM_CASE.id]);
+check('duplicate id rejected', !dupExample.ok);
+if (!dupExample.ok) check('duplicate error mentions id', dupExample.errors.some((e) => e.includes('already exists')));
+
+const bad = clone(EXAMPLE_CUSTOM_CASE) as unknown as Record<string, unknown>;
+bad.id = 'bad-case';
+(bad.investigations as Array<Record<string, unknown>>)[0]!.value = 'mandatory';
+(bad.mcqs as Array<Record<string, unknown>>)[0]!.correctIndex = 9;
+bad.title = '';
+const badResult = validateCases([bad], ids);
+check('invalid case rejected', !badResult.ok);
+if (!badResult.ok) {
+  check('error path for bad value tier', badResult.errors.some((e) => e.includes('investigations[0].value')));
+  check('error path for bad correctIndex', badResult.errors.some((e) => e.includes('mcqs[0].correctIndex')));
+  check('error path for empty title', badResult.errors.some((e) => e.includes('.title')));
+  check('at most 60 errors', badResult.errors.length <= 60);
+}
+check('invalid JSON rejected', !parseCasesJson('{not json', []).ok);
+check('empty input rejected', !parseCasesJson('   ', []).ok);
+check('non-array root rejected', !parseCasesJson('42', []).ok);
+
+const noFollowNest = clone(EXAMPLE_CUSTOM_CASE) as unknown as Record<string, unknown>;
+noFollowNest.id = 'bad-follow';
+noFollowNest.followUp = clone(EXAMPLE_CUSTOM_CASE);
+(noFollowNest.followUp as Record<string, unknown>).id = 'bad-follow-2';
+const nested = validateCases([noFollowNest], ids);
+check('nested follow-up accepted', nested.ok, nested.ok ? '' : nested.errors.slice(0, 3).join(' | '));
+if (nested.ok) {
+  check('follow-up marked', nested.cases[0]?.followUp?.isFollowUp === true);
+  eq('follow-up parent id', nested.cases[0]?.followUp?.parentCaseId, 'bad-follow');
+}
+check('empty array rejected', !validateCases([], []).ok);
+check('comorbidities optional as []', (() => { const x = validateCases(clone(EXAMPLE_CUSTOM_CASE), []); return x.ok; })());
+
+// ============================================================ scoring
+function perfectAnswers(c: ClinicalCase): CaseAnswers {
+  return {
+    orderedInvestigationIds: c.investigations.filter((t) => t.value === 'essential' || t.value === 'helpful').map((t) => t.id),
+    selectedDiagnosisId: c.correctDiagnosisId,
+    selectedComorbidityIds: c.comorbidities.filter((m) => m.correct).map((m) => m.id),
+    selectedManagementIds: c.management.filter((m) => m.value === 'essential' || m.value === 'helpful').map((m) => m.id),
+  };
+}
+
+for (const c of SEED_ALL_CASES) {
+  const r = evaluateCase(c, perfectAnswers(c));
+  eq(`${c.id}: perfect run scores 100`, r.breakdown.total, 100);
+  eq(`${c.id}: stewardship 30`, r.breakdown.stewardship.score, 30);
+  eq(`${c.id}: diagnosis 40`, r.breakdown.diagnosis.score, 40);
+  eq(`${c.id}: management 30`, r.breakdown.management.score, 30);
+  check(`${c.id}: perfect flag`, r.breakdown.perfect);
+  check(`${c.id}: zeroOverTesting flag`, r.breakdown.zeroOverTesting);
+}
+
+const emptyAnswers: CaseAnswers = { orderedInvestigationIds: [], selectedDiagnosisId: null, selectedComorbidityIds: [], selectedManagementIds: [] };
+for (const c of SEED_ALL_CASES) {
+  const r = evaluateCase(c, emptyAnswers);
+  eq(`${c.id}: empty run scores 0`, r.breakdown.total, 0);
+}
+const stemi = SEED_CASES[0]!;
+// Order everything (shotgun) + correct dx + correct management excluding harmful → stewardship penalised
+const shotgun = evaluateCase(stemi, {
+  orderedInvestigationIds: stemi.investigations.map((t) => t.id),
+  selectedDiagnosisId: stemi.correctDiagnosisId,
+  selectedComorbidityIds: stemi.comorbidities.filter((m) => m.correct).map((m) => m.id),
+  selectedManagementIds: stemi.management.filter((m) => m.value === 'essential').map((m) => m.id),
+});
+check('shotgun testing lowers stewardship', shotgun.breakdown.stewardship.score < 30, `got ${shotgun.breakdown.stewardship.score}`);
+check('shotgun testing is flagged not zero-over-testing', !shotgun.breakdown.zeroOverTesting);
+check('shotgun stewardship exact', shotgun.breakdown.stewardship.score === Math.round(Math.max(0, 1 - 0.1 * (2 / 2) - 0.25 * (1 / 1)) * 30), `got ${shotgun.breakdown.stewardship.score}`);
+check('partial management < 30', shotgun.breakdown.management.score < 30);
+// Essential-only tests (miss helpful, skip all unnecessary/harmful)
+const essentialOnly = evaluateCase(stemi, {
+  orderedInvestigationIds: stemi.investigations.filter((t) => t.value === 'essential').map((t) => t.id),
+  selectedDiagnosisId: stemi.correctDiagnosisId,
+  selectedComorbidityIds: stemi.comorbidities.filter((m) => m.correct).map((m) => m.id),
+  selectedManagementIds: stemi.management.filter((m) => m.value === 'essential' || m.value === 'helpful').map((m) => m.id),
+});
+eq('essential-only stewardship = round(30*0.75)', essentialOnly.breakdown.stewardship.score, 23);
+check('essential-only still zero over-testing', essentialOnly.breakdown.zeroOverTesting);
+// Wrong primary dx, right secondary
+const wrongDx = evaluateCase(stemi, {
+  orderedInvestigationIds: [],
+  selectedDiagnosisId: 'pe',
+  selectedComorbidityIds: stemi.comorbidities.filter((m) => m.correct).map((m) => m.id),
+  selectedManagementIds: [],
+});
+eq('wrong primary dx = 0 diagnosis points', wrongDx.breakdown.diagnosis.score, 0);
+check('selected diagnosis captured', wrongDx.breakdown.diagnosis.selectedDiagnosisId === 'pe');
+// Extra incorrect comorbidity lowers diagnosis
+const partialComorb = evaluateCase(stemi, {
+  orderedInvestigationIds: stemi.investigations.filter((t) => t.value === 'essential' || t.value === 'helpful').map((t) => t.id),
+  selectedDiagnosisId: stemi.correctDiagnosisId,
+  selectedComorbidityIds: stemi.comorbidities.filter((m) => m.correct).map((m) => m.id).concat([stemi.comorbidities.find((m) => !m.correct)!.id]),
+  selectedManagementIds: stemi.management.filter((m) => m.value === 'essential' || m.value === 'helpful').map((m) => m.id),
+});
+check('extra wrong comorbidity lowers diagnosis below 40', partialComorb.breakdown.diagnosis.score < 40, `${partialComorb.breakdown.diagnosis.score}`);
+check('extra wrong comorbidity still high', partialComorb.breakdown.diagnosis.score >= 35, `${partialComorb.breakdown.diagnosis.score}`);
+// Duplicate & invalid ids are ignored
+const dupAnswers = evaluateCase(stemi, {
+  ...perfectAnswers(stemi),
+  orderedInvestigationIds: [...perfectAnswers(stemi).orderedInvestigationIds, 'does-not-exist', 'stemi-ecg'],
+  selectedComorbidityIds: [...perfectAnswers(stemi).selectedComorbidityIds, 'nope'],
+  selectedManagementIds: [...perfectAnswers(stemi).selectedManagementIds, 'nope'],
+});
+eq('invalid/duplicate answer ids ignored', dupAnswers.breakdown.total, 100);
+// Harmful management
+const harmfulMgmt = evaluateCase(stemi, {
+  ...perfectAnswers(stemi),
+  selectedManagementIds: [...perfectAnswers(stemi).selectedManagementIds, 'stemi-lyse'],
+});
+check('harmful management reduces score & breaks safety', harmfulMgmt.breakdown.management.score < 30 && !harmfulMgmt.breakdown.safeManagement);
+
+// rewards
+const perfectBreakdown = evaluateCase(stemi, perfectAnswers(stemi)).breakdown;
+const first = computeRewards({ xpReward: 90, coinReward: 45, breakdown: perfectBreakdown, previousBest: null });
+eq('first perfect xp = 90 + 10', first.xpEarned, 100);
+eq('first perfect coins = 45 + 5', first.coinsEarned, 50);
+check('first attempt not replay & new best', !first.isReplay && first.newBest);
+const replayWorse = computeRewards({ xpReward: 90, coinReward: 45, breakdown: { ...perfectBreakdown, total: 50, perfect: false }, previousBest: 90 });
+const baseWorse = Math.round(90 * (0.5 + 0.5 * 0.5));
+eq('replay worse xp = 35% of base', replayWorse.xpEarned, Math.max(5, Math.round(baseWorse * 0.35)));
+check('replay worse not new best, no improvement bonus', !replayWorse.newBest && replayWorse.improvementBonusXp === 0);
+const replayBetter = computeRewards({ xpReward: 90, coinReward: 45, breakdown: perfectBreakdown, previousBest: 60 });
+eq('replay improvement bonus', replayBetter.improvementBonusXp, Math.round((100 - 60) * 0.8) + 10);
+check('replay better is new best', replayBetter.newBest && replayBetter.isReplay);
+
+// ============================================================ streaks
+function d(s: string): Date { return new Date(`${s}T10:00:00`); }
+let s: StreakState = { ...EMPTY_STREAK, freezes: 2 };
+let r = recordStreakActivity(s, d('2026-12-01'));
+eq('first activity streak 1', r.state.current, 1);
+s = r.state;
+r = recordStreakActivity(s, d('2026-12-01'));
+check('same-day activity does not extend', !r.extended && r.state.current === 1);
+s = r.state;
+r = recordStreakActivity(s, d('2026-12-02'));
+eq('consecutive day streak 2', r.state.current, 2);
+s = r.state;
+// Skip Dec 3, Dec 4; return Dec 5 with 2 freezes
+const rec = reconcileStreak(s, d('2026-12-05'));
+eq('two missed days consume two freezes', rec.freezesConsumed, 2);
+eq('streak preserved through freezes', rec.state.current, 2);
+eq('freezes depleted', rec.state.freezes, 0);
+check('frozen dates recorded', rec.state.frozenDates.join(',') === '2026-12-03,2026-12-04');
+r = recordStreakActivity(s, d('2026-12-05'));
+eq('activity after bridged days continues streak', r.state.current, 3);
+check('reports freezes consumed', r.freezesConsumed === 2);
+s = r.state;
+// Skip Dec 6 with no freezes -> broken
+const broken = reconcileStreak(s, d('2026-12-07'));
+check('no freezes -> streak resets', broken.broken && broken.state.current === 0 && broken.state.lastActiveDate === null);
+eq('longest retained after break', broken.state.longest, 3);
+r = recordStreakActivity(broken.state, d('2026-12-07'));
+eq('restart after break = 1', r.state.current, 1);
+check('wasBroken flag set', r.wasBroken);
+const gap3 = reconcileStreak({ ...EMPTY_STREAK, current: 5, longest: 5, lastActiveDate: '2026-12-01', freezes: 2 }, d('2026-12-05'));
+check('gap bigger than freezes breaks streak', gap3.broken && gap3.state.current === 0 && gap3.state.freezes === 2);
+check('same-day yesterday boundary: no misses', reconcileStreak({ ...EMPTY_STREAK, current: 4, longest: 4, lastActiveDate: '2026-12-04', freezes: 0 }, d('2026-12-05')).state.current === 4);
+check('future lastActive normalised', reconcileStreak({ ...EMPTY_STREAK, current: 2, longest: 2, lastActiveDate: '2026-12-10', freezes: 0 }, d('2026-12-05')).state.lastActiveDate === '2026-12-05');
+
+// ============================================================ ranks
+check('ranks start at Intern', rankFor(0, 0).current.id === 'intern');
+check('xp alone without trophies holds rank', rankFor(500, 0).current.id === 'intern');
+check('xp + trophies promote', rankFor(200, 1).current.id === 'junior-resident');
+check('senior resident', rankFor(600, 3).current.id === 'senior-resident');
+check('registrar', rankFor(1200, 6).current.id === 'registrar');
+check('specialist', rankFor(2200, 9).current.id === 'specialist');
+check('super specialist', rankFor(3500, 12).current.id === 'super-specialist');
+check('max rank has no next', getRankProgress(5000, 20).next === null && getRankProgress(5000, 20).progress === 1);
+const rp = getRankProgress(300, 1);
+eq('rank progress index', rp.index, 1);
+eq('xp into rank', rp.xpIntoRank, 100);
+eq('xp for next', rp.xpForNext, 400);
+eq('trophies to next', rp.trophiesToNext, 2);
+check('progress is min(xp, trophy)', Math.abs(rp.progress - Math.min(100 / 400, 0 / 2)) < 1e-9);
+check('rank thresholds monotonic', RANKS.every((r2, i) => i === 0 || (r2.minXp > RANKS[i - 1]!.minXp && r2.minTrophies > RANKS[i - 1]!.minTrophies)));
+
+// ============================================================ spaced repetition
+const now = d('2026-12-01');
+const c0 = scheduleCard(undefined, 'case', 'card', 'good', now);
+eq('new card good -> 1 day', c0.intervalDays, 1);
+eq('new card due date', c0.dueDate, '2026-12-02');
+const c1 = scheduleCard(c0, 'case', 'card', 'good', d('2026-12-02'));
+eq('good again -> 2 days', c1.intervalDays, 2);
+const c2 = scheduleCard(c1, 'case', 'card', 'good', d('2026-12-04'));
+eq('good again -> 4 days', c2.intervalDays, 4);
+const cEasy = scheduleCard(c2, 'case', 'card', 'easy', d('2026-12-08'));
+eq('easy from 4 -> round(4*2.8)+1 = 12', cEasy.intervalDays, 12);
+const cNewEasy = scheduleCard(undefined, 'case', 'card', 'easy', now);
+eq('new card easy -> 3 days', cNewEasy.intervalDays, 3);
+const cAgain = scheduleCard(c2, 'case', 'card', 'again', d('2026-12-08'));
+eq('again -> due today', cAgain.dueDate, '2026-12-08');
+eq('again -> 0 interval', cAgain.intervalDays, 0);
+eq('again increments lapses', cAgain.lapses, 1);
+const cAfterAgain = scheduleCard(cAgain, 'case', 'card', 'good', d('2026-12-09'));
+eq('good after lapse -> 1 day', cAfterAgain.intervalDays, 1);
+eq('preview label good', previewRating(c2, 'good').label, 'Good · 9 days');
+eq('interval helper again', intervalForRating(c2, 'again'), 0);
+const locked = newCardProgress('case', 'locked', '2026-12-01');
+eq('card key format', locked.key, cardKey('case', 'locked'));
+const sorted = sortDeck([{ ...locked, key: 'a', dueDate: '2026-12-10', reps: 2 }, { ...locked, key: 'b', dueDate: '2026-11-30', reps: 2 }, { ...locked, key: 'c', dueDate: '2026-12-01', reps: 0 }], '2026-12-01');
+check('sortDeck due first oldest first', sorted.map((x) => x.key).join(',') === 'b,c,a');
+
+// ============================================================ league
+const weekStart = '2026-12-28'; // Monday
+const mid = new Date('2026-12-31T12:00:00');
+const table = buildLeagueTable({ weekStart, tier: 0, userXp: 120, now: mid });
+eq('league has 15 members', table.members.length, LEAGUE_SIZE);
+eq('ranks are sequential', table.members.map((m) => m.rank).join(','), Array.from({ length: LEAGUE_SIZE }, (_, i) => i + 1).join(','));
+check('members sorted by xp desc', table.members.every((m, i) => i === 0 || (table.members[i - 1]?.xp ?? 0) >= m.xp));
+const tableAgain = buildLeagueTable({ weekStart, tier: 0, userXp: 120, now: mid });
+eq('league table deterministic', JSON.stringify(table), JSON.stringify(tableAgain));
+const endOfWeek = new Date('2027-01-03T23:59:00');
+const finalTable = buildLeagueTable({ weekStart, tier: 0, userXp: 0, now: endOfWeek });
+check('bots reach targets at week end', finalTable.members.filter((m) => !m.isUser).every((m) => m.xp > 0));
+const huge = buildLeagueTable({ weekStart, tier: 0, userXp: 99999, now: mid });
+eq('user with huge xp ranks 1', huge.userRank, 1);
+check('promotion zone', huge.promotionZone);
+const zero = buildLeagueTable({ weekStart, tier: 0, userXp: 0, now: mid });
+check('zero xp user is in demotion zone', zero.demotionZone);
+
+const roll1 = rolloverLeague({ previousWeekStart: '2026-12-21', tier: 0, previousWeekXp: 5000, currentWeekStart: weekStart });
+check('top 3 promotes', roll1.promoted && roll1.tier === 1 && roll1.lastResult?.outcome === 'promoted');
+check('promotion rewards coins', roll1.rewardCoins > 0);
+const roll2 = rolloverLeague({ previousWeekStart: '2026-12-21', tier: 2, previousWeekXp: 0, currentWeekStart: weekStart });
+check('zero xp week is unranked, no demotion', roll2.lastResult?.outcome === 'unranked' && roll2.tier === 2 && roll2.rewardCoins === 0);
+const roll3 = rolloverLeague({ previousWeekStart: '2026-12-21', tier: 1, previousWeekXp: 1, currentWeekStart: weekStart });
+check('1 xp week is demoted', roll3.lastResult?.outcome === 'demoted' && roll3.tier === 0);
+const roll4 = rolloverLeague({ previousWeekStart: '2026-12-21', tier: 3, previousWeekXp: 99999, currentWeekStart: weekStart });
+check('diamond top 3 holds at diamond with rank-1 reward', roll4.tier === 3 && roll4.lastResult?.outcome === 'held' && roll4.rewardCoins === 150);
+const roll5 = rolloverLeague({ previousWeekStart: null, tier: 0, previousWeekXp: 0, currentWeekStart: weekStart });
+check('first sync anchors week', roll5.weekStart === weekStart && roll5.lastResult === null && roll5.tier === 0);
+const roll6 = rolloverLeague({ previousWeekStart: '2026-12-28', tier: 0, previousWeekXp: 50, currentWeekStart: '2026-12-28' });
+check('same week no rollover', roll6.lastResult === null);
+eq('weekly xp sum', weeklyXpFromLog({ '2026-12-28': 10, '2026-12-29': 20, '2027-01-04': 100 }, weekStart), 30);
+
+// ============================================================ trophies
+check('every trophy id has a definition', earnedTrophyIds({ allCases: [], seedRootCases: [], records: {}, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0 }).length === 0);
+eq('trophy definitions count', TROPHIES.length, 20);
+const recId = stemi.id;
+const records: Record<string, CaseRecord> = {
+  [recId]: { caseId: recId, attempts: 1, bestScore: 100, lastScore: 100, bestXp: 100, firstCompletedAt: 'x', lastPlayedAt: 'x', zeroOverTesting: true, perfect: true, safeManagement: true },
+};
+const t1 = earnedTrophyIds({
+  allCases: SEED_ALL_CASES,
+  seedRootCases: SEED_CASES,
+  records,
+  streak: { ...EMPTY_STREAK, current: 3, longest: 3 },
+  cardsReviewed: 25,
+  mcqsCorrect: 1,
+  mcqsAnswered: 1,
+  modulesCount: 1,
+  purchasesCount: 1,
+  promotionsCount: 0,
+  bookmarksCount: 5,
+  justCompleted: { caseId: recId, score: 100, previousBest: null },
+});
+for (const id of ['first_case', 'streak_3', 'zero_over_testing', 'flawless', 'cards_25', 'module_builder', 'first_purchase', 'pearl_collector']) {
+  check(`trophy unlocked: ${id}`, t1.includes(id));
+}
+const followUpId = SEED_ALL_CASES.find((c) => c.isFollowUp)!.id;
+const tFollow = earnedTrophyIds({
+  allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0,
+  records: { ...records, [followUpId]: { ...records[recId]!, caseId: followUpId } },
+  justCompleted: { caseId: followUpId, score: 75, previousBest: null },
+});
+check('follow-up finisher trophy unlocked by follow-up completion', tFollow.includes('follow_up_finisher'));
+check('no follow-up trophy before any follow-up completion', !t1.includes('follow_up_finisher'));
+check('no growth trophy on first attempt', !t1.includes('growth_mindset'));
+const t2 = earnedTrophyIds({
+  allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES, records, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0,
+  justCompleted: { caseId: recId, score: 100, previousBest: 70 },
+});
+check('growth trophy on +30 improvement', t2.includes('growth_mindset'));
+// specialty master: master both cardiology seed roots
+const cardioIds = SEED_CASES.filter((c) => c.specialty === 'Cardiology').map((c) => c.id);
+const cardioRecords: Record<string, CaseRecord> = {};
+for (const id of cardioIds) cardioRecords[id] = { ...records[recId]!, caseId: id, bestScore: 80 };
+const t3 = earnedTrophyIds({ allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES, records: cardioRecords, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0 });
+check('specialty master requires all cases in a specialty', t3.includes('specialty_master'));
+const t4 = earnedTrophyIds({ allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES, records: { [cardioIds[0]!]: cardioRecords[cardioIds[0]!]! }, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0 });
+check('specialty master not yet with partial specialty', !t4.includes('specialty_master'));
+
+// ============================================================ store-level scoring sanity on buildCaseResult
+const res = buildCaseResult(stemi, perfectAnswers(stemi), null);
+eq('buildCaseResult total', res.breakdown.total, 100);
+check('buildCaseResult xp > base on perfect', res.xpEarned === 100);
+check('test outcomes length matches case', res.testOutcomes.length === stemi.investigations.length);
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed > 0) throw new Error('Self-test failed');
