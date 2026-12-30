@@ -1,0 +1,283 @@
+{
+  "id": "em-hyperkalaemia-ukka2023",
+  "title": "Heavy Legs and a Slow Wide Pulse",
+  "subtitle": "Life-threatening hyperkalaemia with ECG conduction toxicity in CKD",
+  "specialty": "Emergency",
+  "difficulty": "Resident",
+  "tags": ["Hyperkalaemia", "ECG Emergency", "AKI", "UKKA 2023"],
+  "estimatedMinutes": 4,
+  "xpReward": 95,
+  "coinReward": 45,
+  "brief": {
+    "age": 64,
+    "sex": "Female",
+    "setting": "Emergency Room",
+    "chiefComplaint": "24 hours of heavy, weak legs, dizziness, and minimal urination",
+    "hpi": "A 64-year-old woman with stage 4 chronic kidney disease and heart failure with reduced ejection fraction arrives after 24 hours of progressive lower-limb weakness, nausea, lightheadedness, and markedly reduced urine output. Over the past five days she took over-the-counter ibuprofen 600 mg three times daily for right knee osteoarthritis pain while continuing her usual ramipril and spironolactone. She denies chest pain, fever, or dysuria.",
+    "vitals": [
+      { "label": "BP", "value": "98/58", "unit": "mmHg", "status": "abnormal" },
+      { "label": "HR", "value": "46", "unit": "bpm", "status": "critical" },
+      { "label": "RR", "value": "20", "unit": "/min", "status": "normal" },
+      { "label": "Temp", "value": "36.7", "unit": "°C", "status": "normal" },
+      { "label": "SpO₂", "value": "98", "unit": "% RA", "status": "normal" }
+    ],
+    "examFindings": [
+      { "system": "General", "finding": "Alert but fatigued and diaphoretic, struggling to lift legs off the stretcher", "abnormal": true },
+      { "system": "Cardiovascular", "finding": "Slow, regular pulse at 46 bpm, mild bibasal crackles, trace ankle oedema", "abnormal": true },
+      { "system": "Neurological", "finding": "Symmetric 4/5 proximal leg weakness with diminished deep tendon reflexes; intact sensation and cranial nerves", "abnormal": true },
+      { "system": "Abdomen", "finding": "Soft, non-tender, no suprapubic fullness or palpable bladder", "abnormal": false }
+    ],
+    "mentorInsight": "A CKD patient on an ACE inhibitor and spironolactone who adds NSAIDs is a textbook setup for catastrophic hyperkalaemia. Look at the heart rate and get an ECG within seconds—membrane stabilisation comes before potassium shifting, and check baseline glucose before giving insulin!",
+    "chartNotes": {
+      "allergies": ["Penicillin (rash)"],
+      "medications": ["Ramipril 10 mg daily", "Spironolactone 25 mg daily", "Furosemide 40 mg daily", "Ibuprofen 600 mg TID (self-medicated × 5 days)"],
+      "pastHistory": ["CKD Stage 4 (baseline Cr 2.4 mg/dL, eGFR 24 mL/min/1.73m²)", "Heart failure with reduced ejection fraction (EF 35%)", "Knee osteoarthritis"],
+      "socialHistory": "Retired school nurse, lives with husband, non-smoker, no alcohol."
+    }
+  },
+  "investigations": [
+    {
+      "id": "hk-ecg",
+      "name": "Immediate 12-Lead ECG",
+      "category": "Bedside",
+      "value": "essential",
+      "result": "Sinus bradycardia at 46 bpm, tall peaked (tented) T waves in V2–V5, PR interval 240 ms, flattened P waves, and widened QRS complex (148 ms).",
+      "rationale": "Widened QRS with peaked T waves and bradycardia signals imminent sine-wave progression and ventricular fibrillation/asystole—mandating immediate IV calcium without waiting for laboratory confirmation."
+    },
+    {
+      "id": "hk-vbg",
+      "name": "Point-of-Care Venous Blood Gas (K⁺, pH, Glucose)",
+      "category": "Bedside",
+      "value": "essential",
+      "result": "K⁺ 7.4 mmol/L, pH 7.26, HCO₃⁻ 17 mmol/L, Na⁺ 135 mmol/L, Glucose 5.4 mmol/L (97 mg/dL), Lactate 1.8 mmol/L.",
+      "rationale": "Provides instant confirmation of severe hyperkalaemia (7.4 mmol/L), identifies concomitant metabolic acidosis, and reveals pre-treatment glucose < 7.0 mmol/L—flagging high risk of iatrogenic hypoglycaemia after insulin."
+    },
+    {
+      "id": "hk-bmp",
+      "name": "Basic Metabolic Panel & Renal Function (Non-Haemolysed)",
+      "category": "Labs",
+      "value": "essential",
+      "result": "K⁺ 7.3 mmol/L (no haemolysis), Cr 4.6 mg/dL (407 µmol/L; baseline 2.4), BUN 78 mg/dL (27.8 mmol/L), HCO₃⁻ 17 mmol/L, Cl⁻ 106 mmol/L, Ca²⁺ 8.9 mg/dL.",
+      "rationale": "Confirms true hyperkalaemia and severe acute-on-chronic kidney injury triggered by the ACE inhibitor + spironolactone + NSAID combination."
+    },
+    {
+      "id": "hk-telemetry",
+      "name": "Continuous 3-Lead Cardiac Telemetry",
+      "category": "Bedside",
+      "value": "helpful",
+      "result": "Continuous rhythm strip shows wide-complex bradycardia at 46 bpm with frequent PVCs; enables live tracking of QRS narrowing after IV calcium.",
+      "rationale": "Essential bedside monitoring to track ECG response at 5 minutes post-calcium and respond immediately to malignant arrhythmias."
+    },
+    {
+      "id": "hk-bladder-us",
+      "name": "Bedside Bladder Ultrasound",
+      "category": "Imaging",
+      "value": "helpful",
+      "result": "Bladder volume 45 mL; no urinary retention.",
+      "rationale": "Rapidly excludes reversible post-renal urinary tract obstruction as the cause of oliguric acute kidney injury."
+    },
+    {
+      "id": "hk-ua",
+      "name": "Urinalysis & Urine Microscopy",
+      "category": "Labs",
+      "value": "helpful",
+      "result": "1+ protein, rare granular casts, no red cell casts, leukocyte esterase negative, nitrites negative.",
+      "rationale": "Helps evaluate intrinsic versus haemodynamic/drug-induced acute kidney injury without delaying emergency potassium therapy."
+    },
+    {
+      "id": "hk-digoxin",
+      "name": "Serum Digoxin Level",
+      "category": "Labs",
+      "value": "unnecessary",
+      "result": "Undetectable (< 0.2 ng/mL); medication reconciliation confirms no digoxin exposure.",
+      "rationale": "The patient does not take digoxin; ordering a digoxin level adds waste without changing acute management."
+    },
+    {
+      "id": "hk-24h-uk",
+      "name": "24-Hour Urine Potassium Collection",
+      "category": "Labs",
+      "value": "unnecessary",
+      "result": "Pending 24-hour collection — patient is oliguric.",
+      "rationale": "Has zero utility in life-threatening hyperkalaemia and is impractical in oliguric acute kidney injury."
+    },
+    {
+      "id": "hk-ct-renal",
+      "name": "Contrast-Enhanced CT Renal Angiogram",
+      "category": "Imaging",
+      "value": "harmful",
+      "result": "Deferred — high risk of worsening AKI (Cr 4.6 mg/dL) and unsafe transport of an unstable wide-QRS bradycardic patient.",
+      "rationale": "Administering iodinated contrast in severe acute-on-chronic kidney injury (Cr 4.6 mg/dL) while removing a pre-arrest hyperkalaemic patient from resuscitation monitoring is dangerous and unindicated."
+    }
+  ],
+  "differentials": [
+    { "id": "severe-hyperkalaemia", "label": "Severe Acute Hyperkalaemia with Cardiac Toxicity", "sublabel": "Drug-precipitated AKI (ACEi + MRA + NSAID) on CKD stage 4 causing wide-QRS bradycardia" },
+    { "id": "complete-heart-block", "label": "Primary Degenerative Complete Heart Block", "sublabel": "Intrinsic AV nodal / infra-Hisian block without metabolic precipitant" },
+    { "id": "guillain-barre", "label": "Guillain-Barré Syndrome (AIDP)", "sublabel": "Ascending weakness with areflexia, but does not explain K⁺ 7.4 or wide QRS" },
+    { "id": "pseudohyperkalaemia", "label": "Pseudohyperkalaemia from Sample Haemolysis", "sublabel": "In-vitro potassium release without ECG abnormalities" },
+    { "id": "inferior-stemi", "label": "Acute Inferior STEMI with Bradycardia", "sublabel": "Vagal/AV nodal ischaemia with inferior ST elevations" }
+  ],
+  "correctDiagnosisId": "severe-hyperkalaemia",
+  "comorbidities": [
+    {
+      "id": "hk-comorb-aki",
+      "label": "Acute-on-Chronic Kidney Injury ('Triple Whammy')",
+      "detail": "Cr rose from 2.4 to 4.6 mg/dL after adding ibuprofen to ramipril and spironolactone",
+      "correct": true,
+      "rationale": "NSAIDs constrict the afferent arteriole while ACE inhibitors dilate the efferent arteriole, collapsing glomerular filtration rate; spironolactone further blocks collecting-duct potassium excretion."
+    },
+    {
+      "id": "hk-comorb-acidosis",
+      "label": "Metabolic Acidosis (pH 7.26, HCO₃⁻ 17 mmol/L)",
+      "detail": "Worsens transcellular potassium efflux from intracellular stores",
+      "correct": true,
+      "rationale": "Impaired renal acid excretion in AKI lowers extracellular pH, promoting H⁺/K⁺ exchange across cell membranes and compounding serum hyperkalaemia."
+    },
+    {
+      "id": "hk-comorb-hypoglycaemia-risk",
+      "label": "High Risk of Insulin-Induced Hypoglycaemia",
+      "detail": "Pre-treatment glucose 5.4 mmol/L (97 mg/dL) plus impaired renal insulin degradation in CKD",
+      "correct": true,
+      "rationale": "UKKA 2023 highlights that CKD patients with baseline glucose < 7.0 mmol/L face high rates of severe delayed hypoglycaemia after IV insulin-dextrose and need prophylactic 10% dextrose infusion plus 6-hour glucose monitoring."
+    },
+    {
+      "id": "hk-comorb-pseudo",
+      "label": "In-Vitro Sample Haemolysis",
+      "detail": "Factitious potassium elevation from tourniquet trauma",
+      "correct": false,
+      "rationale": "Peaked T waves, PR prolongation, wide QRS (148 ms), and concordant VBG + non-haemolysed lab K⁺ > 7.2 mmol/L confirm true life-threatening hyperkalaemia."
+    },
+    {
+      "id": "hk-comorb-retention",
+      "label": "Acute Post-Renal Urinary Retention",
+      "detail": "Requires immediate Foley catheter decompression",
+      "correct": false,
+      "rationale": "Bedside bladder ultrasound shows only 45 mL of urine, excluding lower urinary tract obstruction."
+    }
+  ],
+  "management": [
+    {
+      "id": "hk-mgmt-calcium",
+      "label": "Immediate IV 10% Calcium Gluconate 30 mL (6.8 mmol) Over 5–10 Min",
+      "detail": "Repeat ECG at 5 minutes; give another 30 mL dose if ECG toxicity persists (UKKA 2023 / MHRA)",
+      "value": "essential",
+      "rationale": "Raises the cardiac action potential threshold within 1–3 minutes to prevent ventricular fibrillation or asystole. UKKA 2023 and the 2023 MHRA Safety Alert specify 30 mL of 10% calcium gluconate (6.8 mmol Ca²⁺—equivalent to 10 mL of 10% calcium chloride) because 10 mL of calcium gluconate under-doses calcium."
+    },
+    {
+      "id": "hk-mgmt-insulin-dex",
+      "label": "IV Soluble Regular Insulin 10 Units + 25 g Dextrose, Plus 10% Dextrose 50 mL/h × 5 h",
+      "detail": "Check capillary blood glucose at 15, 30, 60 min then hourly for 6 hours",
+      "value": "essential",
+      "rationale": "Shifts K⁺ intracellularly by 0.6–1.0 mmol/L within 15–30 minutes. Because baseline glucose is < 7.0 mmol/L (5.4 mmol/L) in severe CKD, UKKA 2023 recommends an adjunct 10% dextrose 50 mL/h infusion for 5 hours to prevent delayed hypoglycaemia."
+    },
+    {
+      "id": "hk-mgmt-hold-hd",
+      "label": "Stop Ramipril, Spironolactone & Ibuprofen + Urgent Nephrology/Dialysis Consult",
+      "detail": "Prepare for emergent haemodialysis given severe oliguric AKI and K⁺ 7.4 mmol/L",
+      "value": "essential",
+      "rationale": "Calcium and insulin only buy time without removing total-body potassium. Stopping offending drugs and arranging emergent haemodialysis provides definitive potassium clearance in oliguric stage 4 CKD."
+    },
+    {
+      "id": "hk-mgmt-salbutamol",
+      "label": "Nebulised Salbutamol (Albuterol) 10 mg",
+      "detail": "Adjunctive β₂-agonist therapy for additive intracellular K⁺ shift (10 mg preferred in cardiac disease)",
+      "value": "helpful",
+      "rationale": "Stimulates Na⁺/K⁺-ATPase independently of insulin for an additive 0.5–1.0 mmol/L potassium reduction; UKKA 2023 advises using the 10 mg dose rather than 20 mg in patients with heart disease."
+    },
+    {
+      "id": "hk-mgmt-szc",
+      "label": "Oral Sodium Zirconium Cyclosilicate (SZC) 10 g",
+      "detail": "Selective gastrointestinal potassium binder (onset ~1 hour)",
+      "value": "helpful",
+      "rationale": "UKKA 2023 recommends modern selective potassium binders like SZC over older polystyrene sulfonate resins to reduce rebound hyperkalaemia while definitive renal recovery or dialysis is arranged."
+    },
+    {
+      "id": "hk-mgmt-sps",
+      "label": "Oral Sodium Polystyrene Sulfonate (Kayexalate) Alone as Rescue",
+      "detail": "Wait for GI excretion before giving IV shifting agents",
+      "value": "unnecessary",
+      "rationale": "Polystyrene sulfonate resins take hours to act, carry a risk of colonic necrosis, and are never appropriate as acute rescue therapy in ECG-toxic hyperkalaemia."
+    },
+    {
+      "id": "hk-mgmt-atropine-only",
+      "label": "IV Atropine & Urgent Pacing While Withholding IV Calcium",
+      "detail": "Treat bradycardia purely as primary AV block without cardiac membrane stabilisation",
+      "value": "harmful",
+      "rationale": "Hyperkalaemic conduction block responds poorly to atropine and frequently fails to capture on transcutaneous/transvenous pacing until IV calcium restores myocardial excitability."
+    },
+    {
+      "id": "hk-mgmt-iv-kcl",
+      "label": "IV 0.9% Sodium Chloride with 40 mmol/L Potassium Chloride",
+      "detail": "Standard maintenance fluid with potassium supplementation",
+      "value": "harmful",
+      "rationale": "Administering exogenous potassium to a patient with K⁺ 7.4 mmol/L and widened QRS precipitates immediate ventricular fibrillation or asystole."
+    }
+  ],
+  "explanation": "This 64-year-old woman has life-threatening acute hyperkalaemia (K⁺ 7.4 mmol/L) with malignant ECG conduction toxicity (sinus bradycardia 46 bpm, peaked T waves, PR prolongation, and QRS widening to 148 ms), precipitated by adding an NSAID (ibuprofen) to ramipril and spironolactone on a background of stage 4 CKD. Her ascending leg weakness is classic hyperkalaemic neuromuscular paralysis caused by sustained partial depolarisation of skeletal muscle membranes.\n\nFollowing the 2023 UK Kidney Association (UKKA) Clinical Practice Guidelines and the 2023 MHRA Safety Alert, management proceeds in three parallel steps: (1) **Protect the heart immediately** with 30 mL of 10% calcium gluconate IV over 5–10 minutes (delivering 6.8 mmol Ca²⁺—equivalent to 10 mL of 10% calcium chloride; the legacy 10 mL dose of calcium gluconate under-doses calcium), repeating the ECG at 5 minutes and re-dosing if conduction abnormalities persist; (2) **Shift potassium intracellularly** with 10 units IV soluble regular insulin + 25 g dextrose over 15 minutes plus adjunctive nebulised salbutamol 10 mg—and because her baseline glucose is < 7.0 mmol/L (5.4 mmol/L) with severely impaired renal insulin clearance, run a prophylactic 10% dextrose 50 mL/h infusion for 5 hours with frequent capillary glucose monitoring for 6 hours; and (3) **Remove potassium from the body** by stopping ramipril, spironolactone, and ibuprofen, adding a modern binder such as oral sodium zirconium cyclosilicate (SZC 10 g), and involving nephrology urgently for emergent haemodialysis given oliguric AKI.",
+  "keyPoints": [
+    "ECG toxicity (widened QRS, sine wave, bradyarrhythmia, peaked T waves) requires immediate IV calcium without waiting for formal laboratory K⁺ results.",
+    "UKKA 2023 / MHRA 2023 dose: give 30 mL of 10% calcium gluconate IV over 5–10 minutes (6.8 mmol Ca²⁺, equivalent to 10 mL of 10% calcium chloride) and repeat the ECG at 5 minutes.",
+    "When pre-treatment blood glucose is < 7.0 mmol/L (especially in CKD), follow IV insulin-dextrose with a 10% dextrose 50 mL/h infusion for 5 hours and monitor glucose for 6 hours to prevent severe delayed hypoglycaemia.",
+    "Calcium and insulin-dextrose do NOT lower total-body potassium—always stop culprit drugs (ACEi/ARB, MRA, NSAIDs), add a selective binder (e.g. SZC), and escalate early to haemodialysis in oliguric AKI."
+  ],
+  "pitfalls": [
+    "Under-dosing IV 10% calcium gluconate at 10 mL instead of 30 mL (6.8 mmol Ca²⁺) or failing to repeat an ECG at 5 minutes.",
+    "Giving IV insulin + 25 g dextrose to a CKD patient with baseline glucose < 7.0 mmol/L without follow-up dextrose infusion and hourly glucose checks—a leading cause of severe inpatient hypoglycaemia.",
+    "Treating hyperkalaemic wide-complex bradycardia with atropine/pacing alone while overlooking IV calcium.",
+    "Relying on slow oral resins (sodium/calcium polystyrene sulfonate) instead of immediate IV calcium, insulin-dextrose, and timely haemodialysis."
+  ],
+  "flashcards": [
+    {
+      "id": "hk-fc-1",
+      "front": "What is the UKKA 2023 / MHRA recommended dose of IV 10% calcium gluconate for ECG-toxic hyperkalaemia, and why?",
+      "back": "30 mL of 10% calcium gluconate IV over 5–10 minutes (6.8 mmol Ca²⁺)—equivalent to 10 mL of 10% calcium chloride. Repeat ECG at 5 minutes and repeat the dose if ECG changes persist. It stabilises the myocardium within 1–3 minutes but does not lower serum K⁺."
+    },
+    {
+      "id": "hk-fc-2",
+      "front": "How do you prevent iatrogenic hypoglycaemia after IV insulin-dextrose for hyperkalaemia in a CKD patient with baseline glucose < 7.0 mmol/L?",
+      "back": "Give 10 units IV soluble insulin with 25 g dextrose over 15 minutes PLUS a prophylactic 10% dextrose infusion at 50 mL/h for 5 hours, checking capillary glucose at 15, 30, 60 minutes and hourly for at least 6 hours (UKKA 2023)."
+    },
+    {
+      "id": "hk-fc-3",
+      "front": "What is the renal 'triple whammy' mechanism that precipitates severe AKI and hyperkalaemia?",
+      "back": "NSAIDs block prostaglandin-mediated afferent arteriolar dilation while ACEi/ARBs block angiotensin II–mediated efferent arteriolar constriction, collapsing GFR; adding a mineralocorticoid receptor antagonist (spironolactone) blocks aldosterone-mediated collecting-duct K⁺ secretion."
+    }
+  ],
+  "mcqs": [
+    {
+      "id": "hk-mcq-1",
+      "question": "A 64-year-old woman with stage 4 CKD presents with HR 46 bpm, K⁺ 7.4 mmol/L, and an ECG showing peaked T waves and a QRS duration of 148 ms. Which intervention is the single highest immediate priority?",
+      "options": [
+        "IV 10% calcium gluconate 30 mL (6.8 mmol) over 5–10 minutes",
+        "Oral sodium zirconium cyclosilicate 10 g",
+        "IV atropine 1 mg bolus",
+        "IV furosemide 80 mg bolus"
+      ],
+      "correctIndex": 0,
+      "rationale": "Widened QRS in severe hyperkalaemia heralds imminent ventricular fibrillation or asystole. IV calcium (30 mL of 10% calcium gluconate = 6.8 mmol Ca²⁺ per UKKA 2023 / MHRA) stabilises the cardiac membrane within 1–3 minutes and must be given first."
+    },
+    {
+      "id": "hk-mcq-2",
+      "question": "Her pre-treatment venous glucose is 5.4 mmol/L (97 mg/dL) and eGFR is 12 mL/min/1.73m². After administering 10 units IV regular insulin with 25 g dextrose, what additional precaution does UKKA 2023 recommend?",
+      "options": [
+        "No further glucose checks are needed after 30 minutes because insulin half-life is 5 minutes",
+        "Start a 10% dextrose infusion at 50 mL/h for 5 hours and monitor capillary glucose for 6 hours",
+        "Administer subcutaneous glucagon 1 mg routinely",
+        "Withhold dextrose entirely to avoid osmotic diuresis"
+      ],
+      "correctIndex": 1,
+      "rationale": "Renal insulin clearance is markedly prolonged in CKD/AKI, and a baseline glucose < 7.0 mmol/L strongly predicts delayed severe hypoglycaemia 1–5 hours post-infusion. UKKA 2023 recommends an adjunct 10% dextrose 50 mL/h infusion for 5 hours and 6-hour glucose monitoring."
+    },
+    {
+      "id": "hk-mcq-3",
+      "question": "Which intervention actually removes potassium from the body rather than merely shifting it transiently into cells?",
+      "options": [
+        "IV 10% calcium gluconate",
+        "IV regular insulin plus dextrose",
+        "Nebulised salbutamol 10 mg",
+        "Emergent haemodialysis (and GI potassium binders such as sodium zirconium cyclosilicate)"
+      ],
+      "correctIndex": 3,
+      "rationale": "Calcium stabilises the cardiac membrane without changing serum K⁺, while insulin-dextrose and nebulised salbutamol only shift K⁺ intracellularly for 2–4 hours. True total-body potassium elimination requires renal excretion, GI binders (e.g. SZC), or haemodialysis."
+    }
+  ]
+}

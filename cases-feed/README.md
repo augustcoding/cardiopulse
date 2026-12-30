@@ -1,0 +1,17 @@
+# CardioPulse GitHub Case Feed (`cases-feed/`)
+
+Drop any valid CardioPulse `.json` case file into this folder on GitHub (either a single `ClinicalCase` object, an array of cases `[...]`, or `{ "cases": [...] }`), and the app's **Profile → GitHub Updates & Sync → Check Updates & New Cases** button will automatically discover, validate, and offer to import any cases not yet installed on your Android device — **no APK rebuild required**.
+
+## How to add a new case from GitHub
+
+1. Create a new `.json` file inside `cases-feed/` (for example `cases-feed/acute-pericarditis.json`) directly in GitHub's web editor or by pushing from your computer.
+2. Make sure its `"id"` is unique (letters, digits, hyphens, or underscores) and matches the schema in [`SPEC.md`](../SPEC.md) (or copy one of the existing files in this folder as a template).
+3. Push to `main`. GitHub Actions automatically runs `npm run test:engines`, which validates every `.json` file in `cases-feed/` against the exact same strict validator used inside the app.
+4. On your phone, open **CardioPulse → Profile → Check Updates & New Cases** and tap **Import New Cases**.
+
+## Included peer-reviewed starter feed cases
+
+| File | Case | Specialty | Difficulty | Reference |
+| --- | --- | --- | --- | --- |
+| `hyperosmolar-hhs.json` | Six Days of Thirst and Growing Confusion (HHS) | Endocrinology | Resident | 2024 ADA/EASD Hyperglycemic Crises Consensus Report (*Diabetes Care* 2024) |
+| `hyperkalaemia-emergency.json` | Heavy Legs and a Slow Wide Pulse (Severe Hyperkalaemia) | Emergency | Resident | UK Kidney Association (UKKA) 2023 Clinical Practice Guideline & MHRA 2023 Safety Alert |

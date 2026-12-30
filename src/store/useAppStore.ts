@@ -7,6 +7,7 @@ import { MAX_FREEZES, STREAK_FREEZE_COST, recordStreakActivity, reconcileStreak 
 import { addDaysKey, getWeekStartKey, todayKey } from '@/utils/date';
 import { COSMETIC_MAP } from '@/data/shop';
 import { SEED_CASES, flattenCases } from '@/data/seedCases';
+import { DEFAULT_GITHUB_REPO, normalizeGithubRepo } from '@/engine/githubSync';
 import { buildCaseResult } from '@/engine/scoring';
 import { rolloverLeague, weeklyXpFromLog } from '@/engine/league';
 import { cardKey, newCardProgress, scheduleCard } from '@/engine/spacedRepetition';
@@ -111,6 +112,8 @@ export interface AppStore extends DataState {
   setHapticsEnabled: (enabled: boolean) => void;
   setDailyGoalXp: (xp: number) => void;
   setDisplayName: (name: string) => void;
+  setGithubRepo: (repo: string) => boolean;
+  markGithubSynced: (iso?: string) => void;
   resetProgress: () => void;
 
   // trophies
@@ -145,6 +148,8 @@ export function createInitialData(): DataState {
       hapticsEnabled: true,
       dailyGoalXp: 60,
       displayName: 'Dr. Jordan Lee',
+      githubRepo: DEFAULT_GITHUB_REPO,
+      lastGithubSyncAt: null,
     },
   };
 }
@@ -520,6 +525,15 @@ export const useAppStore = create<AppStore>()(
         const cleaned = name.trim().slice(0, MAX_DISPLAY_NAME);
         set({ settings: { ...get().settings, displayName: cleaned.length > 0 ? cleaned : 'Clinician' } });
       },
+      setGithubRepo: (repo) => {
+        const normalized = normalizeGithubRepo(repo);
+        if (!normalized) return false;
+        set({ settings: { ...get().settings, githubRepo: normalized } });
+        return true;
+      },
+      markGithubSynced: (iso = new Date().toISOString()) => {
+        set({ settings: { ...get().settings, lastGithubSyncAt: iso } });
+      },
 
       resetProgress: () => {
         const s = get();
@@ -589,6 +603,17 @@ export const useAppStore = create<AppStore>()(
       name: STORE_KEY,
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<AppStore>;
+        return {
+          ...currentState,
+          ...persisted,
+          settings: {
+            ...currentState.settings,
+            ...(persisted.settings ?? {}),
+          },
+        };
+      },
       partialize: (state) => {
         // Only serialisable data fields are persisted (never actions or `hydrated`).
         const {

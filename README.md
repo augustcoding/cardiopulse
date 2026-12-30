@@ -27,7 +27,8 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
   hand-pick) with playable playlists, and saved Pearls (bookmarked key points and pitfalls).
 - **Profile & Progress** — medical rank ladder (Intern → Junior Resident → Senior Resident → Registrar → Specialist →
   Super Specialist), 20 trophies, offline weekly league (14 deterministic simulated peers, promotion/demotion, coin rewards),
-  Coin Shop (Streak Freezes and cosmetic badges), **Case Bank Manager** (import validated JSON cases at runtime), settings
+  Coin Shop (Streak Freezes and cosmetic badges), **GitHub Updates & Sync** (on-demand check for newer Android APK releases
+  and remote `cases-feed/*.json` cases), **Case Bank Manager** (import validated JSON cases at runtime), settings
   (system/light/dark theme, haptics, daily goal, reset).
 
 ### Seed content
@@ -59,9 +60,15 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 
 Each root case includes 7–10 investigations spanning essential / helpful / unnecessary / harmful tiers, ≥ 5 differentials, comorbidities, management options, evidence-based explanation, key points, pitfalls, 3 flashcards and 3 MCQs. Follow-ups have 8–10 investigations, 3 flashcards and 2 MCQs.
 
-## Download Android APK from GitHub Releases
+## Download Android APK & In-App Updates
 
-Push a version tag (e.g. `v1.0.0`) or manually run the **Build Android APK** GitHub Actions workflow to build a signed Android release `.apk` directly on GitHub Actions and publish it to **GitHub Releases**, where you can download and install it straight onto your Android device.
+Push to `main` (or push a version tag like `v1.1.0`) or manually trigger the **Build Android APK** GitHub Actions workflow to build a persistently signed Android release `.apk` on GitHub Actions and publish it to **GitHub Releases**.
+
+Once installed on your Android device:
+- **Check for newer app versions inside the app**: open **Profile → GitHub Updates & Sync → Check Updates & New Cases**. If a newer release exists on GitHub Releases, tap **Download APK** to download and install the update right over the existing app without losing your progress.
+- **Import new cases from GitHub without rebuilding the app**: drop any valid `.json` case file into [`cases-feed/`](./cases-feed/README.md) on GitHub and push to `main`. On your phone, tap **Check Updates & New Cases** and then **Import New Cases** — the app scans `cases-feed/`, skips already-installed IDs, validates new cases, and adds them directly to Mastery Mode and Clinical Mode.
+
+The app remains **100% offline by default** — zero background network requests are ever made; GitHub is only contacted when you explicitly tap the check button.
 
 ## Exact commands
 
@@ -112,7 +119,8 @@ The full schema is documented in `SPEC.md` §3 and §13, and `src/data/exampleCa
 src/app/            Expo Router routes (tabs + case/[id] + module/[id])
 src/components/     UI primitives, case player steps, learn/ and profile/ feature components
 src/data/           seedCases.ts (+ cases/*.ts), specialties, trophies, shop, exampleCase
-src/engine/         pure logic: scoring, streaks, ranks, spacedRepetition, league, trophies, caseValidator, selection
+src/engine/         pure logic: scoring, streaks, ranks, spacedRepetition, league, trophies, caseValidator, selection, githubSync
+cases-feed/         remote GitHub case feed (.json files synced on demand from inside the app)
 src/store/          persisted Zustand store (AsyncStorage)
 src/theme/          design tokens + ThemeProvider
 src/types/          strict schema + progress types

@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -44,7 +44,7 @@ jobs:
       - name: Lint
         run: npx eslint .
 
-      - name: Run engine & case-bank self-tests
+      - name: Run engine, GitHub sync & cases-feed self-tests
         run: npm run test:engines
 
       - name: Generate Android native project (Expo Prebuild)
@@ -52,8 +52,24 @@ jobs:
           EXPO_NO_TELEMETRY: '1'
         run: npx expo prebuild --platform android --clean --no-install
 
+      - name: Configure persistent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          node scripts/configure-android-signing.mjs
+          if [ -f android/app/cardiopulse-release.keystore ]; then
+            keytool -list -keystore android/app/cardiopulse-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS"
+          fi
+
       - name: Build Android Release APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -87,9 +103,14 @@ jobs:
 
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
-            ### Highlights
-            - 100% offline — no account, no ads, no network calls
-            - **20 peer-reviewed clinical cases** across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending) + **5 playable follow-up visits** (25 cases total)
+            ### What's New in v${{ steps.apk.outputs.version }}
+            - **In-App Updates & GitHub Case Sync** (`Profile → GitHub Updates & Sync`): check GitHub Releases on demand for newer APK builds and download them directly, plus discover and import new `.json` cases from `cases-feed/` on GitHub without rebuilding the app
+            - **Persistent Android Release Signing**: future updates install seamlessly right over this version while preserving all saved progress, XP, streaks, trophies, and imported cases
+            - **2 bonus peer-reviewed cases in `cases-feed/`** ready to sync in-app: Hyperosmolar Hyperglycaemic State (ADA/EASD 2024) and Severe Acute Hyperkalaemia (UKKA 2023 / MHRA)
+
+            ### Core Highlights
+            - 100% offline by default — zero background network calls, no account, no ads
+            - **20 built-in peer-reviewed clinical cases** across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending) + **5 playable follow-up visits** (25 built-in cases total)
             - Diagnostic stewardship scoring, spaced-repetition flashcards, MCQ drill mode, custom study modules, ranks, 20 trophies, offline weekly league, and runtime JSON case importer
           files: ${{ steps.apk.outputs.apk_name }}
           make_latest: true

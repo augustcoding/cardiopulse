@@ -10,6 +10,7 @@ import { RankLadder } from '@/components/profile/RankLadder';
 import { SettingsSection } from '@/components/profile/SettingsSection';
 import { ShopSection } from '@/components/profile/ShopSection';
 import { TrophyGrid } from '@/components/profile/TrophyGrid';
+import { UpdatesSection } from '@/components/profile/UpdatesSection';
 import { StatTile } from '@/components/StatTile';
 import { AppText, Button, Card, IconBadge, IconButton, Pill, SectionHeader, Sheet, TextField } from '@/components/ui';
 import { COSMETIC_MAP } from '@/data/shop';
@@ -169,6 +170,12 @@ export default function ProfileScreen(): React.JSX.Element {
         <View>
           <SectionHeader title="Coin Shop" subtitle="Spend coins on streak protection and cosmetic badges" />
           <ShopSection />
+        </View>
+
+        {/* ------------------------------------------------------------ Updates & GitHub sync */}
+        <View>
+          <SectionHeader title="Updates & GitHub Sync" subtitle="Download new Android APK releases and import new cases from GitHub" />
+          <UpdatesSection />
         </View>
 
         {/* ------------------------------------------------------------ Case importer */}

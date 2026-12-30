@@ -189,4 +189,8 @@ export interface Settings {
   hapticsEnabled: boolean;
   dailyGoalXp: number;
   displayName: string;
+  /** GitHub repository (`owner/repo`) used for in-app APK update checks and case-feed sync. */
+  githubRepo: string;
+  /** ISO timestamp of the last manual GitHub sync check. */
+  lastGithubSyncAt: string | null;
 }

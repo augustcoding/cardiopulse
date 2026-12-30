@@ -2,9 +2,19 @@
  * Pure-logic self test for CardioPulse engines and seed data.
  * Run with:  npx tsx scripts/selftest.ts
  */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { SEED_CASES, SEED_ALL_CASES } from '../src/data/seedCases';
 import { EXAMPLE_CUSTOM_CASE } from '../src/data/exampleCase';
 import { parseCasesJson, validateCases } from '../src/engine/caseValidator';
+import {
+  compareSemver,
+  extractNewCasesFromPayload,
+  formatBytes,
+  normalizeGithubRepo,
+  parseLatestRelease,
+  parseSemver,
+} from '../src/engine/githubSync';
 import { buildCaseResult, computeRewards, evaluateCase } from '../src/engine/scoring';
 import { EMPTY_STREAK, reconcileStreak, recordStreakActivity } from '../src/engine/streaks';
 import { getRankProgress, rankFor, RANKS } from '../src/engine/ranks';
@@ -386,6 +396,96 @@ const res = buildCaseResult(stemi, perfectAnswers(stemi), null);
 eq('buildCaseResult total', res.breakdown.total, 100);
 check('buildCaseResult xp > base on perfect', res.xpEarned === 100);
 check('test outcomes length matches case', res.testOutcomes.length === stemi.investigations.length);
+
+// ============================================================ GitHub sync & update engine
+eq('normalizeGithubRepo plain', normalizeGithubRepo('augustcoding/cardiopulse'), 'augustcoding/cardiopulse');
+eq('normalizeGithubRepo https url', normalizeGithubRepo('https://github.com/augustcoding/cardiopulse.git'), 'augustcoding/cardiopulse');
+eq('normalizeGithubRepo trailing slash + subpath', normalizeGithubRepo('https://github.com/augustcoding/cardiopulse/releases/'), 'augustcoding/cardiopulse');
+eq('normalizeGithubRepo rejects invalid', normalizeGithubRepo('not a repo'), null);
+eq('normalizeGithubRepo rejects empty', normalizeGithubRepo('   '), null);
+
+check('parseSemver v-prefix', JSON.stringify(parseSemver('v1.2.3')) === '[1,2,3]');
+check('parseSemver 2-part', JSON.stringify(parseSemver('2.4')) === '[2,4,0]');
+eq('parseSemver invalid', parseSemver('abc'), null);
+check('compareSemver 1.1.0 > 1.0.0', compareSemver('1.1.0', '1.0.0') > 0);
+check('compareSemver 1.10.0 > 1.2.0', compareSemver('v1.10.0', '1.2.0') > 0);
+eq('compareSemver equal with v', compareSemver('v1.1.0', '1.1.0'), 0);
+check('compareSemver older < newer', compareSemver('1.0.9', '1.1.0') < 0);
+eq('formatBytes MB', formatBytes(73_400_320), '70.0 MB');
+eq('formatBytes KB', formatBytes(512_000), '500 KB');
+eq('formatBytes null', formatBytes(null), '');
+
+const parsedRelease = parseLatestRelease(
+  {
+    tag_name: 'v1.2.0',
+    name: 'CardioPulse v1.2.0',
+    body: 'New features and cases.',
+    published_at: '2026-12-30T12:00:00Z',
+    html_url: 'https://github.com/augustcoding/cardiopulse/releases/tag/v1.2.0',
+    assets: [
+      { name: 'checksums.txt', browser_download_url: 'https://example.com/checksums.txt', size: 128 },
+      { name: 'CardioPulse-v1.2.0-android.apk', browser_download_url: 'https://example.com/app.apk', size: 75_000_000 },
+    ],
+  },
+  '1.1.0',
+);
+check('parseLatestRelease succeeds', parsedRelease !== null);
+if (parsedRelease) {
+  check('parseLatestRelease detects update', parsedRelease.hasUpdate);
+  eq('parseLatestRelease latestVersion', parsedRelease.latestVersion, '1.2.0');
+  eq('parseLatestRelease picks apk asset', parsedRelease.apkName, 'CardioPulse-v1.2.0-android.apk');
+  eq('parseLatestRelease apkUrl', parsedRelease.apkUrl, 'https://example.com/app.apk');
+}
+const sameVersionRelease = parseLatestRelease({ tag_name: 'v1.1.0', assets: [] }, '1.1.0');
+check('parseLatestRelease up-to-date hasUpdate false', sameVersionRelease !== null && !sameVersionRelease.hasUpdate);
+eq('parseLatestRelease rejects missing tag', parseLatestRelease({ name: 'Broken' }, '1.1.0'), null);
+
+const syncSeen = new Set<string>(SEED_ALL_CASES.map((c) => c.id));
+const firstExtract = extractNewCasesFromPayload(clone(EXAMPLE_CUSTOM_CASE), syncSeen);
+eq('extractNewCasesFromPayload adds new case', firstExtract.added.length, 1);
+eq('extractNewCasesFromPayload zero errors', firstExtract.errors.length, 0);
+check('extractNewCasesFromPayload mutates seenIds', syncSeen.has(EXAMPLE_CUSTOM_CASE.id));
+const secondExtract = extractNewCasesFromPayload(clone(EXAMPLE_CUSTOM_CASE), syncSeen);
+eq('extractNewCasesFromPayload skips already installed', secondExtract.added.length, 0);
+eq('extractNewCasesFromPayload counts skipped', secondExtract.skippedIds.length, 1);
+eq('extractNewCasesFromPayload no error on skip', secondExtract.errors.length, 0);
+
+// ============================================================ cases-feed/*.json validation
+const feedDir = path.resolve(process.cwd(), 'cases-feed');
+check('cases-feed directory exists', fs.existsSync(feedDir));
+if (fs.existsSync(feedDir)) {
+  const feedFiles = fs
+    .readdirSync(feedDir)
+    .filter((f: string) => f.toLowerCase().endsWith('.json'))
+    .sort();
+  check('cases-feed has at least 2 starter JSON files', feedFiles.length >= 2, `got ${feedFiles.length}`);
+  const feedSeenIds = new Set<string>(SEED_ALL_CASES.map((c) => c.id));
+  for (const file of feedFiles) {
+    const rawText = fs.readFileSync(path.join(feedDir, file), 'utf8');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText) as unknown;
+    } catch (e) {
+      check(`cases-feed/${file}: valid JSON`, false, e instanceof Error ? e.message : 'parse error');
+      continue;
+    }
+    const extracted = extractNewCasesFromPayload(parsed, feedSeenIds);
+    check(
+      `cases-feed/${file}: validates with 0 errors`,
+      extracted.errors.length === 0 && extracted.added.length > 0,
+      extracted.errors.join(' | '),
+    );
+    eq(`cases-feed/${file}: 0 validation warnings`, extracted.warnings.length, 0);
+    for (const fc of extracted.added) {
+      const tiers = new Set(fc.investigations.map((t) => t.value));
+      for (const tier of ['essential', 'helpful', 'unnecessary', 'harmful'] as const) {
+        check(`feed ${fc.id}: investigation tier ${tier}`, tiers.has(tier));
+      }
+      eq(`feed ${fc.id}: perfect run scores 100`, evaluateCase(fc, perfectAnswers(fc)).breakdown.total, 100);
+      eq(`feed ${fc.id}: empty run scores 0`, evaluateCase(fc, emptyAnswers).breakdown.total, 0);
+    }
+  }
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) throw new Error('Self-test failed');
