@@ -11,10 +11,9 @@ import { ManagementStep } from '@/components/case/ManagementStep';
 import { PatientChartSheet } from '@/components/case/PatientChartSheet';
 import { SummaryStep } from '@/components/case/SummaryStep';
 import { AppText, Button, EmptyState, IconButton, Pill } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTY_META } from '@/data/specialties';
 import { pickClinicalCase } from '@/engine/selection';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 import type { ClinicalCase } from '@/types/case';
@@ -37,12 +36,9 @@ export default function CaseScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ id?: string }>();
   const rawId = params.id;
   const caseId = typeof rawId === 'string' ? rawId : Array.isArray(rawId) ? rawId[0] ?? '' : '';
-  const customCases = useAppStore((s) => s.customCases);
+  const allCases = useAllCases();
 
-  const caseData = useMemo(
-    () => flattenCases([...SEED_CASES, ...customCases]).find((c) => c.id === caseId),
-    [caseId, customCases],
-  );
+  const caseData = useMemo(() => allCases.find((c) => c.id === caseId), [allCases, caseId]);
 
   if (!caseData) {
     return <MissingCase />;

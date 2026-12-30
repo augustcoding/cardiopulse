@@ -3,7 +3,7 @@ import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { cardShadow, radius, spacing } from '@/theme/tokens';
+import { cardShadow, radius, raisedShadow, spacing } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
 import { AppText } from './AppText';
 
@@ -36,7 +36,7 @@ export function Card({
 
   const backgroundColor =
     tone === 'alt' ? colors.surfaceAlt : tone === 'primary' ? colors.primarySoft : tone === 'outline' ? 'transparent' : colors.surface;
-  const borderColor = tone === 'primary' ? 'transparent' : tone === 'outline' ? colors.border : colors.border;
+  const borderColor = tone === 'primary' ? 'transparent' : colors.border;
 
   const base: StyleProp<ViewStyle> = [
     styles.card,
@@ -45,7 +45,7 @@ export function Card({
       borderColor,
       padding: padded ? spacing.lg : 0,
     },
-    elevation === 'card' ? (isDark ? undefined : cardShadow) : elevation === 'raised' ? cardShadow : undefined,
+    elevation === 'card' ? (isDark ? undefined : cardShadow) : elevation === 'raised' ? raisedShadow : undefined,
     style,
   ];
 

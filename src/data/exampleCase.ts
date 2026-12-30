@@ -132,9 +132,9 @@ export const EXAMPLE_CUSTOM_CASE: ClinicalCase = {
     },
     {
       id: 'gout-aspirin',
-      label: 'High-dose aspirin for pain',
+      label: 'Analgesic-dose aspirin for pain',
       value: 'harmful',
-      rationale: 'Analgesic doses of aspirin impair urate excretion and can worsen hyperuricaemia; use an NSAID other than aspirin.',
+      rationale: 'Low-to-moderate analgesic doses of aspirin inhibit renal urate excretion and cause urate fluctuations that can prolong a gout flare; use a non-aspirin NSAID instead.',
     },
   ],
   explanation:

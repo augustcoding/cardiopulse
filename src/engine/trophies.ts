@@ -11,7 +11,7 @@ export interface JustCompleted {
 export interface TrophySnapshot {
   /** Every case currently in the app (seed + custom + follow-ups). */
   allCases: ClinicalCase[];
-  /** The 10 seed root cases (follow-ups excluded). */
+  /** All seed root cases (follow-ups excluded). */
   seedRootCases: ClinicalCase[];
   records: Record<string, CaseRecord>;
   streak: StreakState;

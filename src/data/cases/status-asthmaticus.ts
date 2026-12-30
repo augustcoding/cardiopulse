@@ -48,7 +48,7 @@ export const statusAsthmaticusCase: ClinicalCase = {
       name: 'Arterial blood gas',
       category: 'Labs',
       value: 'essential',
-      result: 'pH 7.33, PaCO₂ 42 mmHg, PaO₂ 58 mmHg, HCO₃ 22 mmol/L — type 2 respiratory failure with a "pseudonormal" CO₂ despite severe distress (warning sign of fatigue).',
+      result: 'pH 7.33, PaCO₂ 42 mmHg, PaO₂ 58 mmHg, HCO₃ 22 mmol/L — hypoxaemia with impending type 2 respiratory failure ("pseudonormal" PaCO₂ despite RR 34/min signals respiratory muscle fatigue).',
       rationale: 'Essential in severe asthma: a normal or rising PaCO₂ in a tachypnoeic patient signals impending respiratory failure.',
     },
     {

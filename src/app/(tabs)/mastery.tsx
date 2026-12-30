@@ -7,10 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CaseListCard } from '@/components/CaseListCard';
 import { SpecialtyIcon } from '@/components/SpecialtyIcon';
 import { AppText, Card, Chip, EmptyState, ProgressBar, TextField } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTIES, type ClinicalCase, type Difficulty, type Specialty } from '@/types/case';
 import { MASTERY_THRESHOLD } from '@/engine/scoring';
-import { useAppStore } from '@/store/useAppStore';
+import { useAppStore, useRootCases } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -35,8 +34,8 @@ export default function MasteryScreen(): React.JSX.Element {
   const router = useRouter();
   const params = useLocalSearchParams<{ specialty?: string; t?: string }>();
 
-  const customCases = useAppStore((s) => s.customCases);
   const caseResults = useAppStore((s) => s.caseResults);
+  const rootCases = useRootCases();
 
   const incomingSpecialty = params.specialty;
   const paramKey = `${incomingSpecialty ?? ''}|${params.t ?? ''}`;
@@ -59,11 +58,6 @@ export default function MasteryScreen(): React.JSX.Element {
       setQuery('');
     }
   }
-
-  const rootCases = useMemo(
-    () => flattenCases([...SEED_CASES, ...customCases]).filter((c) => c.isFollowUp !== true),
-    [customCases],
-  );
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();

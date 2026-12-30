@@ -122,7 +122,7 @@ const followUp: ClinicalCase = {
     { id: 'empyema', label: 'Empyema thoracis (fibrinopurulent/organising stage)', sublabel: 'Loculated purulent pleural collection with split pleura sign' },
     { id: 'simple-effusion', label: 'Simple parapneumonic effusion', sublabel: 'Free-flowing sterile fluid that resolves with antibiotics alone' },
     { id: 'lung-abscess', label: 'Lung abscess', sublabel: 'Cavitary parenchymal collection with air–fluid level' },
-    { id: 'tb-pleuritis', label: 'Tuberculous pleuritis', sublabel: 'Lymphocytic exudate, low adenosine deaminase, chronic course' },
+    { id: 'tb-pleuritis', label: 'Tuberculous pleuritis', sublabel: 'Lymphocytic exudate, elevated adenosine deaminase, subacute course' },
     { id: 'malignancy', label: 'Bronchogenic carcinoma with malignant effusion', sublabel: 'Obstructing mass, haemoptysis, weight loss, positive cytology' },
     { id: 'pe', label: 'Pulmonary embolism', sublabel: 'Sudden pleuritic pain and hypoxaemia without purulent effusion' },
   ],
@@ -302,7 +302,7 @@ export const capCase: ClinicalCase = {
     ],
     examFindings: [
       { system: 'General', finding: 'Ill-looking, flushed, herpes labialis; alert and oriented (no confusion)', abnormal: true },
-      { system: 'Respiratory', finding: 'Dullness, increased vocal resonance and bronchial breath sounds with crackles at the right infraclavicular and axillary region; RR 30', abnormal: true },
+      { system: 'Respiratory', finding: 'Dullness, increased vocal resonance and bronchial breath sounds with crackles at the right lower zone (infrascapular and lower axillary region); RR 30', abnormal: true },
       { system: 'Cardiovascular', finding: 'Tachycardic; normal JVP, no murmurs, no pedal edema', abnormal: true },
       { system: 'Abdomen', finding: 'Soft and non-tender; no hepatosplenomegaly', abnormal: false },
       { system: 'HEENT', finding: 'No pharyngeal exudate or cervical lymphadenopathy', abnormal: false },

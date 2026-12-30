@@ -32,7 +32,7 @@ const followUp: ClinicalCase = {
       { system: 'Respiratory', finding: 'Deep Kussmaul breathing; right basal crackles and bronchial breath sounds; acetone odour on breath', abnormal: true },
       { system: 'Cardiovascular', finding: 'Tachycardic, warm peripheries, capillary refill 2 s, no murmur', abnormal: true },
       { system: 'Abdomen', finding: 'Diffuse tenderness without guarding; bowel sounds present', abnormal: true },
-      { system: 'Neurological', finding: 'GCS 14 (E3 V4 M6); no focal deficit, no neck stiffness', abnormal: true },
+      { system: 'Neurological', finding: 'GCS 14 (E4 V4 M6); no focal deficit, no neck stiffness', abnormal: true },
       { system: 'Skin', finding: 'No rash, no injection-site infection', abnormal: false },
     ],
     mentorInsight:
@@ -66,7 +66,7 @@ const followUp: ClinicalCase = {
       name: 'Serum electrolytes',
       category: 'Labs',
       value: 'essential',
-      result: 'Na 134, K 4.8, Cl 100, HCO₃ 11 mmol/L.',
+      result: 'Na 134, K 4.8, Cl 101, HCO₃ 11 mmol/L.',
       rationale: 'Potassium guides insulin safety and replacement; the anion gap tracks resolution.',
     },
     {
@@ -305,7 +305,7 @@ export const dkaCase: ClinicalCase = {
       { system: 'Respiratory', finding: 'Deep, laboured sighing respirations (Kussmaul); acetone odour on breath', abnormal: true },
       { system: 'Cardiovascular', finding: 'Tachycardic and volume-depleted; capillary refill 3 s; no murmur', abnormal: true },
       { system: 'Abdomen', finding: 'Diffuse tenderness without guarding or rigidity; bowel sounds present', abnormal: true },
-      { system: 'Neurological', finding: 'GCS 14 (E3 V4 M6); no focal deficit, no neck stiffness', abnormal: true },
+      { system: 'Neurological', finding: 'GCS 14 (E4 V4 M6); no focal deficit, no neck stiffness', abnormal: true },
       { system: 'Skin', finding: 'Warm and dry; no rash or injection-site infection', abnormal: false },
     ],
     mentorInsight:
@@ -347,7 +347,7 @@ export const dkaCase: ClinicalCase = {
       name: 'Serum electrolytes',
       category: 'Labs',
       value: 'essential',
-      result: 'Na 131 mmol/L (corrected 138), K 5.2 mmol/L, Cl 98 mmol/L, HCO₃ 8 mmol/L.',
+      result: 'Na 131 mmol/L (corrected 138), K 5.2 mmol/L, Cl 97 mmol/L, HCO₃ 8 mmol/L.',
       rationale: 'Potassium guides insulin safety — insulin and fluids will drive potassium intracellularly; replace once K < 5.2 mmol/L and urine output is adequate.',
     },
     {

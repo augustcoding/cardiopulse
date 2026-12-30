@@ -32,24 +32,36 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 
 ### Seed content
 
-10 original cases across all 8 specialties, 5 of them with playable follow-up visits:
+20 original, peer-reviewed clinical cases across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending), plus 5 playable follow-up visits (25 cases total), grounded in NEJM landmark trials and international clinical guidelines:
 
-| Case | Specialty | Follow-up |
-| --- | --- | --- |
-| Crushing Chest Pain at Rest (anterior STEMI) | Cardiology | Ventricular septal rupture on day 4 |
-| Vomiting and Deep Rapid Breathing (DKA) | Endocrinology | SGLT2-inhibitor euglycemic DKA |
-| Five Days of Fever, Now Vomiting (dengue with warning signs) | Infectious Disease | Dengue shock syndrome |
-| Fever, Rusty Sputum and Right-Sided Chest Pain (CAP) | Pulmonology | Empyema thoracis |
-| Pain That Moved to the Right Side (appendicitis) | Surgery | Post-appendectomy pelvic abscess |
-| Breathless in Bed at Night (decompensated heart failure) | Cardiology | — |
-| Vomiting Blood in a Patient with Cirrhosis (variceal bleed) | Gastroenterology | — |
-| Can't Speak in Full Sentences (status asthmaticus) | Pulmonology | — |
-| Fever, Headache and a Rash That Doesn't Fade (meningococcal meningitis) | Neurology | — |
-| Fever, Agitation and a Racing Irregular Pulse (thyroid storm) | Emergency | Carbimazole agranulocytosis |
+| Case | Specialty | Difficulty | Follow-up |
+| --- | --- | --- | --- |
+| Crushing Chest Pain at Rest (anterior STEMI) | Cardiology | Resident | Ventricular septal rupture on day 4 |
+| Breathless in Bed at Night (decompensated heart failure) | Cardiology | Resident | — |
+| Tearing Pain Between the Shoulder Blades (Stanford Type A aortic dissection — 2022 ACC/AHA) | Cardiology | Attending | — |
+| Fever, Rusty Sputum and Right-Sided Chest Pain (CAP) | Pulmonology | Intern | Empyema thoracis |
+| Can't Speak in Full Sentences (status asthmaticus) | Pulmonology | Resident | — |
+| Sudden Collapse After a Long-Haul Flight (high-risk PE — 2019 ESC / NEJM 2022) | Pulmonology | Attending | — |
+| Vomiting and Deep Rapid Breathing (DKA) | Endocrinology | Resident | SGLT2-inhibitor euglycemic DKA |
+| Shock That Ignores Fluids and Pressors (adrenal crisis — NEJM 2019) | Endocrinology | Attending | — |
+| Vomiting Blood in a Patient with Cirrhosis (variceal bleed) | Gastroenterology | Resident | — |
+| Epigastric Pain Boring Through to the Back (gallstone pancreatitis — NEJM WATERFALL 2022 / ACG 2024) | Gastroenterology | Intern | — |
+| Fever, Jaundice and Confusion (ascending cholangitis — Tokyo Guidelines TG18) | Gastroenterology | Resident | — |
+| Five Days of Fever, Now Vomiting (dengue with warning signs) | Infectious Disease | Resident | Dengue shock syndrome |
+| Shaking Chills, Flank Pain and Falling Pressure (obstructive urosepsis — SSC 2021) | Infectious Disease | Intern | — |
+| Fever, Headache and a Rash That Doesn't Fade (meningococcal meningitis) | Neurology | Resident | — |
+| Sudden Right-Sided Weakness and Slurred Speech (acute LVO stroke — AHA/ASA & NEJM) | Neurology | Resident | — |
+| Twelve Minutes of Unrelenting Convulsions (status epilepticus — NEJM ESETT 2019 / AES) | Neurology | Attending | — |
+| Fever, Agitation and a Racing Irregular Pulse (thyroid storm) | Emergency | Resident | Carbimazole agranulocytosis |
+| Hives, Wheeze and Dizziness After Dinner (severe anaphylaxis — WAO 2020) | Emergency | Intern | — |
+| Pain That Moved to the Right Side (appendicitis) | Surgery | Intern | Post-appendectomy pelvic abscess |
+| Pain Far Worse Than the Skin Looks (necrotising fasciitis — NEJM 2017 / IDSA) | Surgery | Attending | — |
 
-Each case includes 6–10 investigations spanning essential / helpful / unnecessary / harmful tiers, ≥ 4 differentials,
-comorbidities, management options, explanation, key points, pitfalls, 3 flashcards and 3 MCQs. Follow-ups have 8–10
-investigations, 3 flashcards and 2 MCQs.
+Each root case includes 7–10 investigations spanning essential / helpful / unnecessary / harmful tiers, ≥ 5 differentials, comorbidities, management options, evidence-based explanation, key points, pitfalls, 3 flashcards and 3 MCQs. Follow-ups have 8–10 investigations, 3 flashcards and 2 MCQs.
+
+## Download Android APK from GitHub Releases
+
+Push a version tag (e.g. `v1.0.0`) or manually run the **Build Android APK** GitHub Actions workflow to build a signed Android release `.apk` directly on GitHub Actions and publish it to **GitHub Releases**, where you can download and install it straight onto your Android device.
 
 ## Exact commands
 

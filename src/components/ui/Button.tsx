@@ -56,7 +56,7 @@ export function Button({
     outline: { bg: 'transparent', pressedBg: colors.surfaceAlt, fg: colors.text, border: colors.borderStrong },
     ghost: { bg: 'transparent', pressedBg: colors.surfaceAlt, fg: colors.primary },
     danger: { bg: colors.danger, pressedBg: colors.danger, fg: isLight(colors.danger) ? '#3B0A0A' : '#FFFFFF' },
-    success: { bg: colors.success, pressedBg: colors.success, fg: isLight(colors.success) ? '#FFFFFF' : '#04201E' },
+    success: { bg: colors.success, pressedBg: colors.success, fg: isLight(colors.success) ? '#04201E' : '#FFFFFF' },
   };
   const p = palette[variant];
   const iconSize = size === 'sm' ? 16 : size === 'md' ? 18 : 20;

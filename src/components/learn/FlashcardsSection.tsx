@@ -5,10 +5,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { FlipCard } from '@/components/FlipCard';
 import { AppText, Button, Card, Chip, EmptyState, Pill } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTY_META } from '@/data/specialties';
 import { cardKey, formatIntervalLabel, intervalForRating, isDue, newCardProgress, sortDeck } from '@/engine/spacedRepetition';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { SPECIALTIES, type Flashcard, type Specialty } from '@/types/case';
 import type { CardProgress, ReviewRating } from '@/types/progress';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -44,7 +43,7 @@ export function FlashcardsSection(): React.JSX.Element {
   const router = useRouter();
   const today = useToday();
 
-  const customCases = useAppStore((s) => s.customCases);
+  const allCases = useAllCases();
   const caseResults = useAppStore((s) => s.caseResults);
   const cardProgress = useAppStore((s) => s.cardProgress);
   const reviewCard = useAppStore((s) => s.reviewCard);
@@ -55,8 +54,6 @@ export function FlashcardsSection(): React.JSX.Element {
   const [finished, setFinished] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [sessionReviewed, setSessionReviewed] = useState(0);
-
-  const allCases = useMemo(() => flattenCases([...SEED_CASES, ...customCases]), [customCases]);
 
   // Cards unlock as soon as their case has been completed at least once.
   const unlocked = useMemo<UnlockedCard[]>(() => {

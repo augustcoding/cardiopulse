@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -291,7 +292,7 @@ export const useAppStore = create<AppStore>()(
               lastPlayedAt: iso,
               zeroOverTesting: previous.zeroOverTesting || result.breakdown.zeroOverTesting,
               perfect: previous.perfect || result.breakdown.perfect,
-              safeManagement: previous.safeManagement && result.breakdown.safeManagement,
+              safeManagement: previous.safeManagement || result.breakdown.safeManagement,
             }
           : {
               caseId: caseData.id,
@@ -483,10 +484,15 @@ export const useAppStore = create<AppStore>()(
 
         const caseResults = { ...s.caseResults };
         const cardProgress = { ...s.cardProgress };
+        const mcqStats = { ...s.mcqStats };
         for (const rid of removedIds) {
           delete caseResults[rid];
+          const prefix = `${rid}::`;
           for (const key of Object.keys(cardProgress)) {
             if (cardProgress[key]?.caseId === rid) delete cardProgress[key];
+          }
+          for (const key of Object.keys(mcqStats)) {
+            if (key.startsWith(prefix)) delete mcqStats[key];
           }
         }
 
@@ -498,6 +504,7 @@ export const useAppStore = create<AppStore>()(
           customCases: s.customCases.filter((c) => c.id !== id),
           caseResults,
           cardProgress,
+          mcqStats,
           modules,
           bookmarks: s.bookmarks.filter((b) => !removedIds.has(b.caseId)),
           lastPlayedCaseId: s.lastPlayedCaseId !== null && removedIds.has(s.lastPlayedCaseId) ? null : s.lastPlayedCaseId,
@@ -651,4 +658,16 @@ export const useAppStore = create<AppStore>()(
 /** Flattened case list for a set of custom cases (used by selectors built on `customCases`). */
 export function selectAllCases(customCases: ClinicalCase[]): ClinicalCase[] {
   return flattenCases([...SEED_CASES, ...customCases]);
+}
+
+/** Memoized hook returning every case (seed + custom + follow-ups). */
+export function useAllCases(): ClinicalCase[] {
+  const customCases = useAppStore((s) => s.customCases);
+  return useMemo(() => selectAllCases(customCases), [customCases]);
+}
+
+/** Memoized hook returning all root cases (excluding nested follow-ups). */
+export function useRootCases(): ClinicalCase[] {
+  const allCases = useAllCases();
+  return useMemo(() => allCases.filter((c) => c.isFollowUp !== true), [allCases]);
 }

@@ -3,13 +3,13 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Chip, EmptyState, Pill, ProgressBar } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTY_META } from '@/data/specialties';
 import { cardKey } from '@/engine/spacedRepetition';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
-import type { Mcq, Specialty } from '@/types/case';
+import type { ClinicalCase, Mcq, Specialty } from '@/types/case';
+import type { CaseRecord } from '@/types/progress';
 import { haptics } from '@/utils/haptics';
 import { shuffleWithSeed } from '@/utils/random';
 
@@ -29,35 +29,46 @@ function makeSeed(): string {
   return `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
 }
 
+function buildMcqEntries(
+  allCases: readonly ClinicalCase[],
+  caseResults: Readonly<Record<string, CaseRecord>>,
+  scope: Scope,
+): DrillEntry[] {
+  const out: DrillEntry[] = [];
+  for (const c of allCases) {
+    if (scope === 'unlocked' && (caseResults[c.id]?.attempts ?? 0) === 0) continue;
+    for (const mcq of c.mcqs) {
+      out.push({ key: cardKey(c.id, mcq.id), caseId: c.id, caseTitle: c.title, specialty: c.specialty, mcq });
+    }
+  }
+  return out;
+}
+
 export function McqSection(): React.JSX.Element {
   const { colors } = useTheme();
-  const customCases = useAppStore((s) => s.customCases);
+  const allCases = useAllCases();
   const caseResults = useAppStore((s) => s.caseResults);
   const mcqStats = useAppStore((s) => s.mcqStats);
   const answerMcq = useAppStore((s) => s.answerMcq);
 
-  const allCases = useMemo(() => flattenCases([...SEED_CASES, ...customCases]), [customCases]);
-
-  const entriesFor = (scope: Scope): DrillEntry[] => {
-    const out: DrillEntry[] = [];
-    for (const c of allCases) {
-      if (scope === 'unlocked' && (caseResults[c.id]?.attempts ?? 0) === 0) continue;
-      for (const mcq of c.mcqs) {
-        out.push({ key: cardKey(c.id, mcq.id), caseId: c.id, caseTitle: c.title, specialty: c.specialty, mcq });
-      }
-    }
-    return out;
-  };
-
   const [scope, setScope] = useState<Scope>('unlocked');
-  const initialEntries = useMemo(() => entriesFor('unlocked'), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [session, setSession] = useState<string[]>(() => shuffleWithSeed(initialEntries.map((e) => e.key), makeSeed()));
+  const [seed, setSeed] = useState<string>(() => makeSeed());
+  const [session, setSession] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [sessionCorrect, setSessionCorrect] = useState(0);
 
-  const entries = useMemo(() => entriesFor(scope), [allCases, caseResults, scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  const entries = useMemo(() => buildMcqEntries(allCases, caseResults, scope), [allCases, caseResults, scope]);
   const entryByKey = useMemo(() => new Map(entries.map((e) => [e.key, e])), [entries]);
+
+  // Derive the active queue cleanly when no session has been locked in yet (e.g., when cases newly unlock).
+  const activeSession = useMemo(() => {
+    if (session !== null && session.length > 0) {
+      const valid = session.filter((k) => entryByKey.has(k));
+      if (valid.length > 0) return valid;
+    }
+    return shuffleWithSeed(entries.map((e) => e.key), seed);
+  }, [entries, entryByKey, seed, session]);
 
   const stats = useMemo(() => {
     let attempts = 0;
@@ -70,23 +81,27 @@ export function McqSection(): React.JSX.Element {
   }, [mcqStats]);
 
   const startDrill = (nextScope: Scope): void => {
-    const nextEntries = entriesFor(nextScope);
-    const keys = shuffleWithSeed(nextEntries.map((e) => e.key), makeSeed());
+    const nextSeed = makeSeed();
+    const nextEntries = buildMcqEntries(allCases, caseResults, nextScope);
+    const keys = shuffleWithSeed(nextEntries.map((e) => e.key), nextSeed);
     setScope(nextScope);
+    setSeed(nextSeed);
     setSession(keys);
     setIndex(0);
     setSelected(null);
     setSessionCorrect(0);
   };
 
-  const currentKey = session[index];
+  const currentKey = activeSession[index];
   const current = currentKey !== undefined ? entryByKey.get(currentKey) : undefined;
-  const finished = session.length > 0 && index >= session.length;
+  const finished = activeSession.length > 0 && index >= activeSession.length;
   const unlockedCaseCount = allCases.filter((c) => (caseResults[c.id]?.attempts ?? 0) > 0).length;
 
   const choose = (optionIndex: number): void => {
     if (!current || selected !== null) return;
     const isCorrect = optionIndex === current.mcq.correctIndex;
+    // Lock in the shuffled order once the user answers the first question.
+    if (session === null || session.length === 0) setSession(activeSession);
     setSelected(optionIndex);
     if (isCorrect) {
       setSessionCorrect((n) => n + 1);
@@ -147,28 +162,28 @@ export function McqSection(): React.JSX.Element {
             onAction={() => startDrill('all')}
           />
         </Card>
-      ) : session.length === 0 || finished || !current ? (
+      ) : activeSession.length === 0 || finished || !current ? (
         <Card>
           <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
-            <View style={[styles.resultIcon, { backgroundColor: session.length > 0 && sessionCorrect >= Math.ceil(session.length / 2) ? colors.successSoft : colors.accentSoft }]}>
+            <View style={[styles.resultIcon, { backgroundColor: activeSession.length > 0 && sessionCorrect >= Math.ceil(activeSession.length / 2) ? colors.successSoft : colors.accentSoft }]}>
               <Ionicons
-                name={session.length === 0 ? 'help-circle-outline' : sessionCorrect === session.length ? 'trophy-outline' : 'school-outline'}
+                name={activeSession.length === 0 ? 'help-circle-outline' : sessionCorrect === activeSession.length ? 'trophy-outline' : 'school-outline'}
                 size={30}
-                color={session.length > 0 && sessionCorrect >= Math.ceil(session.length / 2) ? colors.success : colors.accent}
+                color={activeSession.length > 0 && sessionCorrect >= Math.ceil(activeSession.length / 2) ? colors.success : colors.accent}
               />
             </View>
             <AppText variant="heading" style={{ marginTop: spacing.md }}>
-              {session.length === 0 ? 'Start a drill' : 'Drill complete'}
+              {activeSession.length === 0 ? 'Start a drill' : 'Drill complete'}
             </AppText>
-            {session.length > 0 ? (
+            {activeSession.length > 0 ? (
               <>
                 <AppText variant="title" color={colors.primary} style={{ marginTop: spacing.sm }}>
-                  {sessionCorrect}/{session.length}
+                  {sessionCorrect}/{activeSession.length}
                 </AppText>
                 <AppText variant="small" color={colors.textSecondary} align="center" style={{ marginTop: 4, maxWidth: 280 }}>
-                  {sessionCorrect === session.length
+                  {sessionCorrect === activeSession.length
                     ? 'Perfect drill — you nailed every concept.'
-                    : sessionCorrect >= Math.ceil(session.length / 2)
+                    : sessionCorrect >= Math.ceil(activeSession.length / 2)
                       ? 'Nice work. Review the rationales of the ones you missed.'
                       : 'Keep going — every rationale read is a concept learned.'}
                 </AppText>
@@ -193,13 +208,13 @@ export function McqSection(): React.JSX.Element {
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <AppText variant="smallStrong">
-              Question {Math.min(index + 1, session.length)} of {session.length}
+              Question {Math.min(index + 1, activeSession.length)} of {activeSession.length}
             </AppText>
             <AppText variant="caption" color={colors.textSecondary}>
               {sessionCorrect} correct so far
             </AppText>
           </View>
-          <ProgressBar value={session.length > 0 ? index / session.length : 0} color={colors.accent} height={6} />
+          <ProgressBar value={activeSession.length > 0 ? index / activeSession.length : 0} color={colors.accent} height={6} />
 
           <Card>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -313,7 +328,7 @@ export function McqSection(): React.JSX.Element {
 
           {selected !== null ? (
             <Button
-              label={index + 1 >= session.length ? 'See Drill Results' : 'Next Question'}
+              label={index + 1 >= activeSession.length ? 'See Drill Results' : 'Next Question'}
               iconRight="arrow-forward"
               onPress={next}
             />

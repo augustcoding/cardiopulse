@@ -13,11 +13,10 @@ import { TrophyGrid } from '@/components/profile/TrophyGrid';
 import { StatTile } from '@/components/StatTile';
 import { AppText, Button, Card, IconBadge, IconButton, Pill, SectionHeader, Sheet, TextField } from '@/components/ui';
 import { COSMETIC_MAP } from '@/data/shop';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { TROPHIES } from '@/data/trophies';
 import { getRankProgress } from '@/engine/ranks';
 import { MASTERY_THRESHOLD } from '@/engine/scoring';
-import { MAX_DISPLAY_NAME, useAppStore } from '@/store/useAppStore';
+import { MAX_DISPLAY_NAME, useAppStore, useRootCases } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 import { formatNumber } from '@/utils/format';
@@ -40,7 +39,7 @@ export default function ProfileScreen(): React.JSX.Element {
   const xpLog = useAppStore((s) => s.xpLog);
   const league = useAppStore((s) => s.league);
   const caseResults = useAppStore((s) => s.caseResults);
-  const customCases = useAppStore((s) => s.customCases);
+  const rootCases = useRootCases();
   const settings = useAppStore((s) => s.settings);
   const syncWithClock = useAppStore((s) => s.syncWithClock);
   const setDisplayName = useAppStore((s) => s.setDisplayName);
@@ -73,12 +72,11 @@ export default function ProfileScreen(): React.JSX.Element {
   const rank = getRankProgress(xp, trophyCount);
 
   const { masteredRoots, totalRoots } = useMemo(() => {
-    const roots = flattenCases([...SEED_CASES, ...customCases]).filter((c) => c.isFollowUp !== true);
     return {
-      totalRoots: roots.length,
-      masteredRoots: roots.filter((c) => (caseResults[c.id]?.bestScore ?? 0) >= MASTERY_THRESHOLD).length,
+      totalRoots: rootCases.length,
+      masteredRoots: rootCases.filter((c) => (caseResults[c.id]?.bestScore ?? 0) >= MASTERY_THRESHOLD).length,
     };
-  }, [caseResults, customCases]);
+  }, [caseResults, rootCases]);
 
   const badge = equippedBadge ? COSMETIC_MAP[equippedBadge] : undefined;
 

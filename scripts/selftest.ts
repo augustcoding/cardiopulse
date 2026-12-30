@@ -36,12 +36,17 @@ function clone<T>(v: T): T {
 }
 
 // ============================================================ seed data integrity
-eq('10 seed root cases', SEED_CASES.length, 10);
+eq('20 seed root cases', SEED_CASES.length, 20);
 const followUpCount = SEED_CASES.filter((c) => c.followUp).length;
-check('at least 3 follow-ups', followUpCount >= 3, `got ${followUpCount}`);
+check('at least 5 follow-ups', followUpCount >= 5, `got ${followUpCount}`);
 const specialtiesCovered = new Set(SEED_CASES.map((c) => c.specialty));
-check('at least 6 specialties', specialtiesCovered.size >= 6, `got ${specialtiesCovered.size}`);
 eq('all 8 specialties covered', specialtiesCovered.size, 8);
+for (const spec of specialtiesCovered) {
+  const count = SEED_CASES.filter((c) => c.specialty === spec).length;
+  check(`specialty ${spec} has >= 2 cases`, count >= 2, `got ${count}`);
+}
+const difficultiesCovered = new Set(SEED_CASES.map((c) => c.difficulty));
+eq('all 3 difficulties covered (Intern, Resident, Attending)', difficultiesCovered.size, 3);
 
 for (const c of SEED_ALL_CASES) {
   check(`${c.id}: 6–10 investigations`, c.investigations.length >= 6 && c.investigations.length <= 10, `${c.investigations.length}`);
@@ -80,8 +85,8 @@ if (!dupExample.ok) check('duplicate error mentions id', dupExample.errors.some(
 
 const bad = clone(EXAMPLE_CUSTOM_CASE) as unknown as Record<string, unknown>;
 bad.id = 'bad-case';
-(bad.investigations as Array<Record<string, unknown>>)[0]!.value = 'mandatory';
-(bad.mcqs as Array<Record<string, unknown>>)[0]!.correctIndex = 9;
+(bad.investigations as Record<string, unknown>[])[0]!.value = 'mandatory';
+(bad.mcqs as Record<string, unknown>[])[0]!.correctIndex = 9;
 bad.title = '';
 const badResult = validateCases([bad], ids);
 check('invalid case rejected', !badResult.ok);
@@ -357,6 +362,24 @@ const t3 = earnedTrophyIds({ allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES
 check('specialty master requires all cases in a specialty', t3.includes('specialty_master'));
 const t4 = earnedTrophyIds({ allCases: SEED_ALL_CASES, seedRootCases: SEED_CASES, records: { [cardioIds[0]!]: cardioRecords[cardioIds[0]!]! }, streak: EMPTY_STREAK, cardsReviewed: 0, mcqsCorrect: 0, mcqsAnswered: 0, modulesCount: 0, purchasesCount: 0, promotionsCount: 0, bookmarksCount: 0 });
 check('specialty master not yet with partial specialty', !t4.includes('specialty_master'));
+
+const attendingCase = SEED_CASES.find((c) => c.difficulty === 'Attending')!;
+check('seed bank includes Attending-level cases', attendingCase !== undefined);
+const tAttending = earnedTrophyIds({
+  allCases: SEED_ALL_CASES,
+  seedRootCases: SEED_CASES,
+  records: { [attendingCase.id]: { ...records[recId]!, caseId: attendingCase.id, bestScore: 92 } },
+  streak: EMPTY_STREAK,
+  cardsReviewed: 0,
+  mcqsCorrect: 0,
+  mcqsAnswered: 0,
+  modulesCount: 0,
+  purchasesCount: 0,
+  promotionsCount: 0,
+  bookmarksCount: 0,
+  justCompleted: { caseId: attendingCase.id, score: 92, previousBest: null },
+});
+check('attending_mind trophy unlockable with seed bank', tAttending.includes('attending_mind'));
 
 // ============================================================ store-level scoring sanity on buildCaseResult
 const res = buildCaseResult(stemi, perfectAnswers(stemi), null);

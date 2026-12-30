@@ -78,20 +78,30 @@ coinReward, isFollowUp?, parentCaseId?`) + content:
   correctIndex, rationale).
 - `followUp?`: a nested `ClinicalCase` (isFollowUp, parentCaseId) played as "Patient Returns to Hospital".
 
-### Seed bank (10 root cases + 5 follow-ups, all 8 specialties)
+### Seed bank (20 root cases + 5 follow-ups, all 8 specialties, Intern / Resident / Attending)
 
 | # | id | Specialty | Difficulty | Follow-up visit |
 | --- | --- | --- | --- | --- |
 | 1 | `stemi-anterior` | Cardiology | Resident | `stemi-vsd` — post-MI ventricular septal rupture |
-| 2 | `dka-adult` | Endocrinology | Resident | `dka-euglycemic` — SGLT2-inhibitor euglycemic DKA |
-| 3 | `dengue-warning-signs` | Infectious Disease | Resident | `dengue-shock` — dengue shock syndrome |
+| 2 | `adhf-cardiorenal` | Cardiology | Resident | — |
+| 3 | `aortic-dissection` | Cardiology | Attending | — |
 | 4 | `cap-community` | Pulmonology | Intern | `cap-empyema` — empyema thoracis |
-| 5 | `appendicitis-acute` | Surgery | Intern | `appendicitis-abscess` — pelvic abscess |
-| 6 | `adhf-cardiorenal` | Cardiology | Resident | — |
-| 7 | `ugi-variceal-bleed` | Gastroenterology | Resident | — |
-| 8 | `status-asthmaticus` | Pulmonology | Resident | — |
-| 9 | `bacterial-meningitis` | Neurology | Resident | — |
-| 10 | `thyroid-storm` | Emergency | Resident | `thyroid-storm-agranulocytosis` — carbimazole agranulocytosis |
+| 5 | `status-asthmaticus` | Pulmonology | Resident | — |
+| 6 | `pe-massive` | Pulmonology | Attending | — |
+| 7 | `dka-adult` | Endocrinology | Resident | `dka-euglycemic` — SGLT2-inhibitor euglycemic DKA |
+| 8 | `adrenal-crisis` | Endocrinology | Attending | — |
+| 9 | `ugi-variceal-bleed` | Gastroenterology | Resident | — |
+| 10 | `acute-pancreatitis` | Gastroenterology | Intern | — |
+| 11 | `ascending-cholangitis` | Gastroenterology | Resident | — |
+| 12 | `dengue-warning-signs` | Infectious Disease | Resident | `dengue-shock` — dengue shock syndrome |
+| 13 | `urosepsis-shock` | Infectious Disease | Intern | — |
+| 14 | `bacterial-meningitis` | Neurology | Resident | — |
+| 15 | `ischemic-stroke` | Neurology | Resident | — |
+| 16 | `status-epilepticus` | Neurology | Attending | — |
+| 17 | `thyroid-storm` | Emergency | Resident | `thyroid-storm-agranulocytosis` — carbimazole agranulocytosis |
+| 18 | `anaphylaxis-shock` | Emergency | Intern | — |
+| 19 | `appendicitis-acute` | Surgery | Intern | `appendicitis-abscess` — pelvic abscess |
+| 20 | `necrotising-fasciitis` | Surgery | Attending | — |
 
 Every case has 6–10 investigations spanning essential, helpful, unnecessary and harmful tiers; ≥ 4 differentials;
 management options with essential/helpful/harmful (and often unnecessary) tiers; explanation; 5–6 key points;

@@ -387,8 +387,8 @@ export const appendicitisCase: ClinicalCase = {
   comorbidities: [
     {
       id: 'app-alvarado',
-      label: 'Alvarado score 9 — high probability of acute appendicitis',
-      detail: 'Migration 1, anorexia 1, nausea/vomiting 1, RIF tenderness 2, rebound 1, fever 1, leukocytosis 2',
+      label: 'Alvarado score 10 — high probability of acute appendicitis',
+      detail: 'Migration 1, anorexia 1, nausea/vomiting 1, RIF tenderness 2, rebound 1, fever 1, leukocytosis 2, neutrophilia ≥ 75% (left shift) 1',
       correct: true,
       rationale: 'A score of 7–10 is high risk and supports surgical management without further imaging.',
     },
@@ -475,7 +475,7 @@ export const appendicitisCase: ClinicalCase = {
     },
   ],
   explanation:
-    'This is acute appendicitis. Periumbilical pain migrating to the right iliac fossa with anorexia, nausea, low-grade fever, leukocytosis and focal peritonism at McBurney point gives an Alvarado score of 9. Graded-compression ultrasound confirms a 9 mm non-compressible, thick-walled appendix. Management is NPO, IV fluids, titrated analgesia, pre-operative antibiotics and laparoscopic appendectomy. A negative or equivocal ultrasound never overrides a classic clinical picture in a young man; CT is reserved for equivocal cases, and laxatives, enemas or discharge on "gastritis" treatment risk perforation.',
+    'This is acute appendicitis. Periumbilical pain migrating to the right iliac fossa with anorexia, nausea/vomiting, low-grade fever, leukocytosis with neutrophilia (84%) and focal peritonism at McBurney point gives an Alvarado score of 10. Graded-compression ultrasound confirms a 9 mm non-compressible, thick-walled appendix. Management is NPO, IV fluids, titrated analgesia, pre-operative antibiotics and laparoscopic appendectomy. A negative or equivocal ultrasound never overrides a classic clinical picture in a young man; CT is reserved for equivocal cases, and laxatives, enemas or discharge on "gastritis" treatment risk perforation.',
   keyPoints: [
     'Visceral periumbilical pain migrating to the right iliac fossa (somatic parietal pain) with anorexia is the classic appendicitis story.',
     'The Alvarado score (migration, anorexia, nausea/vomiting, RIF tenderness, rebound, fever, leukocytosis) stratifies probability; 7–10 supports surgical management.',
@@ -509,10 +509,10 @@ export const appendicitisCase: ClinicalCase = {
   mcqs: [
     {
       id: 'app-mcq1',
-      question: 'A 21-year-old man has periumbilical pain that migrated to the RIF, anorexia, fever 38 °C, RIF tenderness with rebound, and WCC 13.8 ×10⁹/L. What is his Alvarado score?',
-      options: ['9', '5', '7', '10'],
+      question: 'A 21-year-old man has periumbilical pain that migrated to the RIF, anorexia, vomiting, fever 38 °C, RIF tenderness with rebound, and WCC 13.8 ×10⁹/L with 84% neutrophils. What is his Alvarado score?',
+      options: ['10', '5', '7', '8'],
       correctIndex: 0,
-      rationale: 'Migration 1 + anorexia 1 + nausea/vomiting 1 + RIF tenderness 2 + rebound 1 + temp 1 + leukocytosis 2 = 9 (no neutrophilic shift counted). A score ≥ 7 is high probability.',
+      rationale: 'Migration 1 + anorexia 1 + nausea/vomiting 1 + RIF tenderness 2 + rebound 1 + temp 1 + leukocytosis 2 + neutrophilia ≥ 75% (left shift) 1 = 10. A score ≥ 7 is high probability.',
     },
     {
       id: 'app-mcq2',

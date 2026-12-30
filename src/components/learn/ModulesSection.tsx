@@ -4,10 +4,9 @@ import React, { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { AppText, Button, Card, EmptyState, IconBadge, IconButton, Pill, ProgressBar } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTY_META } from '@/data/specialties';
 import { MASTERY_THRESHOLD } from '@/engine/scoring';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 import type { CustomModule } from '@/types/progress';
@@ -20,14 +19,13 @@ export function ModulesSection(): React.JSX.Element {
   const router = useRouter();
 
   const modules = useAppStore((s) => s.modules);
-  const customCases = useAppStore((s) => s.customCases);
+  const allCases = useAllCases();
   const caseResults = useAppStore((s) => s.caseResults);
   const deleteModule = useAppStore((s) => s.deleteModule);
 
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editing, setEditing] = useState<CustomModule | null>(null);
 
-  const allCases = useMemo(() => flattenCases([...SEED_CASES, ...customCases]), [customCases]);
   const byId = useMemo(() => new Map(allCases.map((c) => [c.id, c])), [allCases]);
 
   const openCreate = (): void => {

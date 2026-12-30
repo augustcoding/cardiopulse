@@ -8,13 +8,12 @@ import { CaseListCard } from '@/components/CaseListCard';
 import { SpecialtyIcon } from '@/components/SpecialtyIcon';
 import { StatTile } from '@/components/StatTile';
 import { AppText, Button, Card, IconBadge, IconButton, Pill, ProgressBar, Ring, SectionHeader } from '@/components/ui';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { SPECIALTIES, type Specialty } from '@/types/case';
 import { SPECIALTY_META } from '@/data/specialties';
 import { getRankProgress } from '@/engine/ranks';
 import { pickClinicalCase } from '@/engine/selection';
 import { MASTERY_THRESHOLD } from '@/engine/scoring';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import { toDateKey } from '@/utils/date';
@@ -38,11 +37,11 @@ export default function HomeScreen(): React.JSX.Element {
   const trophies = useAppStore((s) => s.trophies);
   const xpLog = useAppStore((s) => s.xpLog);
   const caseResults = useAppStore((s) => s.caseResults);
-  const customCases = useAppStore((s) => s.customCases);
   const recentCaseIds = useAppStore((s) => s.recentCaseIds);
   const lastPlayedCaseId = useAppStore((s) => s.lastPlayedCaseId);
   const settings = useAppStore((s) => s.settings);
   const syncWithClock = useAppStore((s) => s.syncWithClock);
+  const allCases = useAllCases();
 
   const [now, setNow] = useState<Date>(() => new Date());
 
@@ -53,7 +52,6 @@ export default function HomeScreen(): React.JSX.Element {
     }, [syncWithClock]),
   );
 
-  const allCases = useMemo(() => flattenCases([...SEED_CASES, ...customCases]), [customCases]);
   const trophyCount = Object.keys(trophies).length;
   const rank = getRankProgress(xp, trophyCount);
 
@@ -98,14 +96,7 @@ export default function HomeScreen(): React.JSX.Element {
     [router],
   );
 
-  const launchClinicalMode = useCallback(() => {
-    const next = pickClinicalCase(allCases, caseResults, lastPlayedCaseId);
-    if (!next) return;
-    haptics.press();
-    openCase(next.id);
-  }, [allCases, caseResults, lastPlayedCaseId, openCase]);
-
-  const launchQuickPractice = useCallback(() => {
+  const launchRandomCase = useCallback(() => {
     const next = pickClinicalCase(allCases, caseResults, lastPlayedCaseId);
     if (!next) return;
     haptics.press();
@@ -235,12 +226,12 @@ export default function HomeScreen(): React.JSX.Element {
               style={{ marginTop: spacing.md }}
             />
           ) : null}
-          <Button label="Quick Practice" icon="flash-outline" onPress={launchQuickPractice} style={{ marginTop: spacing.sm }} />
+          <Button label="Quick Practice" icon="flash-outline" onPress={launchRandomCase} style={{ marginTop: spacing.sm }} />
         </Card>
 
         {/* ------------------------------------------------------------ Mode hero cards */}
         <View style={{ gap: spacing.md }}>
-          <Card onPress={launchClinicalMode} style={{ backgroundColor: colors.primary, borderColor: 'transparent' }} accessibilityLabel="Clinical Mode: start an unpredictable case">
+          <Card onPress={launchRandomCase} style={{ backgroundColor: colors.primary, borderColor: 'transparent' }} accessibilityLabel="Clinical Mode: start an unpredictable case">
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1, paddingRight: spacing.md }}>
                 <AppText variant="label" color={colors.onPrimary} style={{ opacity: 0.8 }}>

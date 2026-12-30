@@ -40,7 +40,7 @@ const followUp: ClinicalCase = {
     chartNotes: {
       allergies: ['No known drug allergies'],
       medications: ['Aspirin 75 mg OD', 'Ticagrelor 90 mg BD', 'Atorvastatin 80 mg OD', 'Ramipril 2.5 mg OD'],
-      pastHistory: ['Anterior STEMI treated with primary PCI to LAD 5 days ago', 'Hypertension', 'Type 2 diabetes'],
+      pastHistory: ['Anterior STEMI treated with primary PCI to LAD 4 days ago', 'Hypertension', 'Type 2 diabetes'],
       socialHistory: 'Supported by his wife during recovery; smoking cessation counselling started.',
     },
   },

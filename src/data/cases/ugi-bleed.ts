@@ -136,8 +136,8 @@ export const ugiBleedCase: ClinicalCase = {
   comorbidities: [
     {
       id: 'ugi-childc',
-      label: 'Child–Pugh class C cirrhosis (score 10)',
-      detail: 'Bilirubin 54 µmol/L, albumin 26 g/L, INR 1.9, moderate ascites, no encephalopathy',
+      label: 'Child–Pugh class C cirrhosis (score 11)',
+      detail: 'Bilirubin 54 µmol/L (3), albumin 26 g/L (3), INR 1.9 (2), moderate ascites (2), no encephalopathy (1)',
       correct: true,
       rationale: 'Child–Pugh C carries high mortality with each bleeding episode and identifies patients who may benefit from early TIPS and intensive care.',
     },

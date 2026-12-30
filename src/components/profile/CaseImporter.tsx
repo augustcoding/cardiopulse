@@ -5,9 +5,8 @@ import { Alert, ScrollView, View } from 'react-native';
 
 import { AppText, Button, Card, EmptyState, IconButton, Pill, TextField } from '@/components/ui';
 import { EXAMPLE_CUSTOM_CASE } from '@/data/exampleCase';
-import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { parseCasesJson } from '@/engine/caseValidator';
-import { useAppStore } from '@/store/useAppStore';
+import { useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
@@ -16,6 +15,7 @@ import { haptics } from '@/utils/haptics';
 export function CaseImporter(): React.JSX.Element {
   const { colors } = useTheme();
 
+  const allCases = useAllCases();
   const customCases = useAppStore((s) => s.customCases);
   const addCustomCases = useAppStore((s) => s.addCustomCases);
   const removeCustomCase = useAppStore((s) => s.removeCustomCase);
@@ -25,7 +25,7 @@ export function CaseImporter(): React.JSX.Element {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const existingIds = useMemo(() => flattenCases([...SEED_CASES, ...customCases]).map((c) => c.id), [customCases]);
+  const existingIds = useMemo(() => allCases.map((c) => c.id), [allCases]);
 
   const exampleJson = useMemo(() => JSON.stringify(EXAMPLE_CUSTOM_CASE, null, 2), []);
 

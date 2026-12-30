@@ -72,7 +72,7 @@ export const adhfCase: ClinicalCase = {
       name: 'Basic metabolic panel including magnesium',
       category: 'Labs',
       value: 'helpful',
-      result: 'Na 134 mmol/L, K 3.8 mmol/L, urea 14.2 mmol/L, creatinine 168 µmol/L (baseline 118), eGFR 30; Mg 1.9 mg/dL.',
+      result: 'Na 134 mmol/L, K 3.8 mmol/L, urea 14.2 mmol/L, creatinine 168 µmol/L (baseline 118), eGFR 30; Mg 0.78 mmol/L.',
       rationale: 'Cardiorenal function and electrolytes guide diuretic dosing and the safety of ACE inhibitors/ARNI and spironolactone.',
     },
     {
