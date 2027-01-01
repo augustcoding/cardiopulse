@@ -1,4 +1,5 @@
 import type { CaseAnswers, TestCategory, ValueTier } from './case';
+import type { AiChatSettings } from './chat';
 
 export type Grade = 'distinction' | 'strong' | 'developing' | 'needs_review';
 
@@ -193,4 +194,6 @@ export interface Settings {
   githubRepo: string;
   /** ISO timestamp of the last manual GitHub sync check. */
   lastGithubSyncAt: string | null;
+  /** On-device Vera-style clinical consult AI provider configuration. */
+  aiChat: AiChatSettings;
 }

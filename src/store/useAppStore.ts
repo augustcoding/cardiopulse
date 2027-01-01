@@ -8,11 +8,13 @@ import { addDaysKey, getWeekStartKey, todayKey } from '@/utils/date';
 import { COSMETIC_MAP } from '@/data/shop';
 import { SEED_CASES, flattenCases } from '@/data/seedCases';
 import { DEFAULT_GITHUB_REPO, normalizeGithubRepo } from '@/engine/githubSync';
+import { DEFAULT_AI_CHAT_SETTINGS } from '@/engine/medicalChat';
 import { buildCaseResult } from '@/engine/scoring';
 import { rolloverLeague, weeklyXpFromLog } from '@/engine/league';
 import { cardKey, newCardProgress, scheduleCard } from '@/engine/spacedRepetition';
 import { earnedTrophyIds, type JustCompleted } from '@/engine/trophies';
 import type { CaseAnswers, ClinicalCase } from '@/types/case';
+import type { AiChatSettings, ChatMessage } from '@/types/chat';
 import type {
   Bookmark,
   BookmarkKind,
@@ -31,6 +33,7 @@ import type {
 export const STORE_KEY = 'cardiopulse-store-v1';
 export const DAILY_GOAL_OPTIONS = [30, 60, 100, 150] as const;
 export const MAX_DISPLAY_NAME = 28;
+export const MAX_CHAT_MESSAGES = 40;
 
 export interface TimeSyncSummary {
   streak: StreakState;
@@ -75,6 +78,7 @@ interface DataState {
   ownedCosmetics: string[];
   equippedBadge: string | null;
   purchasesCount: number;
+  chatMessages: ChatMessage[];
   settings: Settings;
 }
 
@@ -114,6 +118,9 @@ export interface AppStore extends DataState {
   setDisplayName: (name: string) => void;
   setGithubRepo: (repo: string) => boolean;
   markGithubSynced: (iso?: string) => void;
+  setAiChatSettings: (patch: Partial<AiChatSettings>) => void;
+  appendChatMessages: (messages: ChatMessage[]) => void;
+  clearChatMessages: () => void;
   resetProgress: () => void;
 
   // trophies
@@ -143,6 +150,7 @@ export function createInitialData(): DataState {
     ownedCosmetics: [],
     equippedBadge: null,
     purchasesCount: 0,
+    chatMessages: [],
     settings: {
       themeMode: 'system',
       hapticsEnabled: true,
@@ -150,6 +158,7 @@ export function createInitialData(): DataState {
       displayName: 'Dr. Jordan Lee',
       githubRepo: DEFAULT_GITHUB_REPO,
       lastGithubSyncAt: null,
+      aiChat: { ...DEFAULT_AI_CHAT_SETTINGS },
     },
   };
 }
@@ -534,6 +543,26 @@ export const useAppStore = create<AppStore>()(
       markGithubSynced: (iso = new Date().toISOString()) => {
         set({ settings: { ...get().settings, lastGithubSyncAt: iso } });
       },
+      setAiChatSettings: (patch) => {
+        const s = get();
+        set({
+          settings: {
+            ...s.settings,
+            aiChat: {
+              ...s.settings.aiChat,
+              ...patch,
+            },
+          },
+        });
+      },
+      appendChatMessages: (messages) => {
+        if (messages.length === 0) return;
+        const next = [...get().chatMessages, ...messages].slice(-MAX_CHAT_MESSAGES);
+        set({ chatMessages: next });
+      },
+      clearChatMessages: () => {
+        set({ chatMessages: [] });
+      },
 
       resetProgress: () => {
         const s = get();
@@ -559,8 +588,9 @@ export const useAppStore = create<AppStore>()(
           ownedCosmetics: fresh.ownedCosmetics,
           equippedBadge: fresh.equippedBadge,
           purchasesCount: fresh.purchasesCount,
-          // keep imported cases and user settings
+          // keep imported cases, chat history, and user settings
           customCases: s.customCases,
+          chatMessages: s.chatMessages,
           settings: s.settings,
         });
         get().syncWithClock();
@@ -605,12 +635,18 @@ export const useAppStore = create<AppStore>()(
       storage: createJSONStorage(() => AsyncStorage),
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<AppStore>;
+        const persistedSettings = (persisted.settings ?? {}) as Partial<Settings>;
         return {
           ...currentState,
           ...persisted,
+          chatMessages: Array.isArray(persisted.chatMessages) ? persisted.chatMessages : currentState.chatMessages,
           settings: {
             ...currentState.settings,
-            ...(persisted.settings ?? {}),
+            ...persistedSettings,
+            aiChat: {
+              ...currentState.settings.aiChat,
+              ...(persistedSettings.aiChat ?? {}),
+            },
           },
         };
       },
@@ -638,6 +674,7 @@ export const useAppStore = create<AppStore>()(
           ownedCosmetics,
           equippedBadge,
           purchasesCount,
+          chatMessages,
           settings,
         } = state;
         return {
@@ -662,6 +699,7 @@ export const useAppStore = create<AppStore>()(
           ownedCosmetics,
           equippedBadge,
           purchasesCount,
+          chatMessages,
           settings,
         };
       },

@@ -15,6 +15,17 @@ import {
   parseLatestRelease,
   parseSemver,
 } from '../src/engine/githubSync';
+import {
+  buildClinicalSearchQuery,
+  buildVerifiedEvidenceAnswer,
+  cleanAbstractText,
+  extractCitedIndices,
+  isHighImpactJournal,
+  parseEuropePmcResults,
+  sanitizeCitations,
+  searchLocalCaseBank,
+} from '../src/engine/medicalEvidence';
+import { askMedicalAssistant, DEFAULT_AI_CHAT_SETTINGS, resolveModelName } from '../src/engine/medicalChat';
 import { buildCaseResult, computeRewards, evaluateCase } from '../src/engine/scoring';
 import { EMPTY_STREAK, reconcileStreak, recordStreakActivity } from '../src/engine/streaks';
 import { getRankProgress, rankFor, RANKS } from '../src/engine/ranks';
@@ -487,5 +498,119 @@ if (fs.existsSync(feedDir)) {
   }
 }
 
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) throw new Error('Self-test failed');
+// ============================================================ Vera Consult (verified medical RAG engine)
+eq(
+  'buildClinicalSearchQuery strips filler words',
+  buildClinicalSearchQuery('What is the first-line treatment for acute pulmonary embolism?'),
+  'first-line treatment acute pulmonary embolism',
+);
+eq('cleanAbstractText removes HTML tags', cleanAbstractText('<h4>Background</h4> <p>Insulin &amp; fluids.</p>'), 'Background Insulin & fluids.');
+check('isHighImpactJournal detects NEJM', isHighImpactJournal('N Engl J Med'));
+check('isHighImpactJournal detects Diabetes Care', isHighImpactJournal('Diabetes Care'));
+check('isHighImpactJournal rejects random blog', !isHighImpactJournal('HealthTips Blog'));
+
+const mockEpmcPayload = {
+  resultList: {
+    result: [
+      {
+        source: 'PPR',
+        title: 'Unreviewed Preprint Paper',
+        abstractText: 'This is a preprint that must strictly be excluded by the verified-source guard.',
+        doi: '10.1101/preprint.001',
+        pubYear: '2025',
+      },
+      {
+        source: 'MED',
+        pmid: '38907161',
+        doi: '10.2337/dci24-0032',
+        title: 'Hyperglycemic Crises in Adults With Diabetes: A Consensus Report',
+        authorString: 'Umpierrez GE, Davis GM, ElSayed NA',
+        journalTitle: 'Diabetes Care',
+        pubYear: '2024',
+        pubTypeList: { pubType: ['Practice Guideline', 'Journal Article'] },
+        abstractText:
+          'This 2024 ADA/EASD consensus report defines hyperosmolar hyperglycemic state (HHS) as glucose >= 600 mg/dL, effective osmolality > 300 mOsm/kg, pH >= 7.30, and bicarbonate >= 15 mmol/L. Fluid resuscitation precedes low-dose insulin at 0.05 units/kg/h.',
+      },
+      {
+        source: 'MED',
+        title: 'Missing Identifiers Paper',
+        abstractText: 'Even with a long abstract, a record lacking PMID, PMCID, and DOI must be excluded.',
+        pubYear: '2024',
+      },
+    ],
+  },
+};
+const parsedEpmc = parseEuropePmcResults(mockEpmcPayload);
+eq('parseEuropePmcResults excludes preprints and unverified items', parsedEpmc.length, 1);
+eq('parseEuropePmcResults keeps verified PMID', parsedEpmc[0]?.pmid, '38907161');
+eq('parseEuropePmcResults assigns Clinical Guideline badge', parsedEpmc[0]?.evidenceBadge, 'Clinical Guideline');
+check('parseEuropePmcResults flags high impact journal', parsedEpmc[0]?.isHighImpactJournal === true);
+
+const localHits = searchLocalCaseBank('management of acute pulmonary embolism', SEED_ALL_CASES);
+check('searchLocalCaseBank finds verified PE case offline', localHits.length >= 1 && localHits[0]?.sourceType === 'guideline_bank');
+
+eq('sanitizeCitations strips out-of-range hallucinated refs', sanitizeCitations('Give heparin [1] and magic [9] or [2, 8].', 2), 'Give heparin [1] and magic  or [2].');
+check('extractCitedIndices extracts valid sorted refs', JSON.stringify(extractCitedIndices('See [2] and [1, 2] and [99].', 2)) === '[1,2]');
+check('buildVerifiedEvidenceAnswer refuses on 0 sources', buildVerifiedEvidenceAnswer('unknown', []).includes('Insufficient Verified Evidence'));
+eq('resolveModelName defaults gemini', resolveModelName({ ...DEFAULT_AI_CHAT_SETTINGS, provider: 'gemini' }), 'gemini-2.5-flash');
+
+async function runAsyncConsultTests(): Promise<void> {
+  const mockJsonResponse = (body: unknown, status = 200): Response =>
+    ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+    }) as unknown as Response;
+
+  // 1. Zero-key Verified Evidence Mode using mocked Europe PMC
+  const evidenceMsg = await askMedicalAssistant({
+    question: 'What are the 2024 ADA criteria for HHS?',
+    history: [],
+    allCases: SEED_ALL_CASES,
+    settings: DEFAULT_AI_CHAT_SETTINGS,
+    fetcher: async () => mockJsonResponse(mockEpmcPayload),
+  });
+  eq('Evidence Mode uses verified_evidence mode', evidenceMsg.mode, 'verified_evidence');
+  check('Evidence Mode returns verified PubMed source', (evidenceMsg.sources?.length ?? 0) >= 1 && evidenceMsg.sources?.[0]?.pmid === '38907161');
+  check('Evidence Mode includes inline [1] citation', evidenceMsg.content.includes('[1]'));
+
+  // 2. Gemini RAG synthesis strips hallucinated [9] citation while preserving [1]
+  const ragMsg = await askMedicalAssistant({
+    question: '2024 ADA criteria for HHS?',
+    history: [],
+    allCases: [],
+    settings: { ...DEFAULT_AI_CHAT_SETTINGS, provider: 'gemini', apiKey: 'test-key' },
+    fetcher: async (url) => {
+      if (url.includes('europepmc')) return mockJsonResponse(mockEpmcPayload);
+      return mockJsonResponse({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: '**Bottom Line**\nHHS requires glucose >= 600 mg/dL and osmolality > 300 mOsm/kg [1]. Fake claim [9].' }],
+            },
+          },
+        ],
+      });
+    },
+  });
+  eq('Gemini RAG mode succeeds', ragMsg.mode, 'rag_llm');
+  check('Gemini RAG keeps valid [1]', ragMsg.content.includes('[1]'));
+  check('Gemini RAG strips hallucinated [9]', !ragMsg.content.includes('[9]'));
+  check('Gemini RAG tracks citedIndices [1]', JSON.stringify(ragMsg.citedIndices) === '[1]');
+
+  // 3. Zero-evidence refusal when both online & local return nothing
+  const refusalMsg = await askMedicalAssistant({
+    question: 'zzzznonexistentclinicalterm999',
+    history: [],
+    allCases: SEED_ALL_CASES,
+    settings: DEFAULT_AI_CHAT_SETTINGS,
+    fetcher: async () => mockJsonResponse({ resultList: { result: [] } }),
+  });
+  eq('Zero-evidence guard triggers no_evidence mode', refusalMsg.mode, 'no_evidence');
+  eq('Zero-evidence guard attaches 0 sources', refusalMsg.sources?.length ?? 0, 0);
+}
+
+void runAsyncConsultTests().then(() => {
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) throw new Error('Self-test failed');
+});

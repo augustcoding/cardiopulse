@@ -104,9 +104,9 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **In-App Updates & GitHub Case Sync** (`Profile → GitHub Updates & Sync`): check GitHub Releases on demand for newer APK builds and download them directly, plus discover and import new `.json` cases from `cases-feed/` on GitHub without rebuilding the app
-            - **Persistent Android Release Signing**: future updates install seamlessly right over this version while preserving all saved progress, XP, streaks, trophies, and imported cases
-            - **2 bonus peer-reviewed cases in `cases-feed/`** ready to sync in-app: Hyperosmolar Hyperglycaemic State (ADA/EASD 2024) and Severe Acute Hyperkalaemia (UKKA 2023 / MHRA)
+            - **Vera Consult — Verified-Source Medical Chatbot** (`Consult` tab): ask clinical questions and receive scannable bedside answers grounded strictly in live peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) plus CardioPulse's verified case bank, with clickable inline citations (`[1]`, `[2]`), expandable Source/PMID detail sheets, and direct PubMed links
+            - **Free Zero-Key Evidence Mode + BYOK AI RAG**: works immediately out of the box with no API key, or connect your own free Google Gemini / Groq / OpenAI / OpenRouter / Custom endpoint key on-device for conversational cited synthesis
+            - **In-App Updates & GitHub Case Sync** (`Profile → GitHub Updates & Sync`) with persistent Android release signing so updates install cleanly without losing progress
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads

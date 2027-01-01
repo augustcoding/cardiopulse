@@ -11,6 +11,7 @@ const TAB_ICONS: Record<string, { active: IoniconsName; inactive: IoniconsName }
   index: { active: 'home', inactive: 'home-outline' },
   mastery: { active: 'layers', inactive: 'layers-outline' },
   learn: { active: 'library', inactive: 'library-outline' },
+  consult: { active: 'chatbubble-ellipses', inactive: 'chatbubble-ellipses-outline' },
   profile: { active: 'person-circle', inactive: 'person-circle-outline' },
 };
 
@@ -68,6 +69,14 @@ export default function TabLayout(): React.JSX.Element {
           title: 'Learn',
           tabBarButtonTestID: 'tab-learn',
           tabBarIcon: tabIcon('learn'),
+        }}
+      />
+      <Tabs.Screen
+        name="consult"
+        options={{
+          title: 'Consult',
+          tabBarButtonTestID: 'tab-consult',
+          tabBarIcon: tabIcon('consult'),
         }}
       />
       <Tabs.Screen
