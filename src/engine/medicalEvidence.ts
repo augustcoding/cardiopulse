@@ -10,43 +10,152 @@ const STOP_WORDS = new Set([
   'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
   'what', 'which', 'who', 'whom', 'where', 'when', 'why', 'how',
   'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'about',
-  'into', 'through', 'during', 'before', 'after', 'above', 'below',
+  'into', 'through', 'during', 'before', 'after', 'above', 'below', 'between',
   'and', 'or', 'but', 'if', 'then', 'than', 'that', 'this', 'these', 'those',
   'do', 'does', 'did', 'can', 'could', 'should', 'would', 'may', 'might', 'must',
   'i', 'me', 'my', 'we', 'our', 'you', 'your', 'patient', 'patients',
   'tell', 'explain', 'give', 'list', 'please', 'help', 'need', 'want', 'best',
-  'latest', 'current', 'recommended', 'vs', 'versus',
+  'latest', 'current', 'recommended', 'vs', 'versus', 'use', 'used', 'using',
 ]);
 
-const HIGH_IMPACT_JOURNALS = [
+/** Generic clinical meta-words that should not dominate search specificity or local case matching. */
+const GENERIC_CLINICAL_TERMS = new Set([
+  'first', 'line', 'second', 'third', 'management', 'manage', 'treatment', 'treat', 'therapy',
+  'diagnosis', 'diagnostic', 'criteria', 'workup', 'evaluation', 'approach', 'protocol', 'bundle',
+  'guideline', 'guidelines', 'consensus', 'recommendation', 'recommendations', 'indication', 'indications',
+  'dose', 'dosing', 'dosage', 'regimen', 'drug', 'drugs', 'medication', 'medications', 'agent', 'agents',
+  'acute', 'chronic', 'severe', 'mild', 'moderate', 'uncomplicated', 'complicated', 'initial', 'emergent',
+  'emergency', 'empiric', 'empirical', 'primary', 'secondary', 'adult', 'adults', 'women', 'men',
+  'stage', 'grade', 'class', 'type', 'level', 'levels', 'changes', 'change', 'control', 'rate', 'rhythm',
+  'serum', 'blood', 'plasma', 'urine', 'iv', 'oral', 'fluid', 'fluids', 'ecg', 'ekg', 'hour', 'hours',
+  'day', 'days', 'pain', 'fever', 'shock', 'failure', 'disease', 'syndrome', 'disorder', 'flare',
+  '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027',
+]);
+
+const NON_HUMAN_MARKERS = [
+  'veterinary',
+  'dogs',
+  'cats',
+  'canine',
+  'feline',
+  'equine',
+  'bovine',
+  'porcine',
+  'ovine',
+  'murine',
+  'in mice',
+  'in rats',
+  'mouse model',
+  'rat model',
+  'animal model',
+  'zebrafish',
+];
+
+const UK_TO_US_SPELLING: Readonly<Record<string, string>> = {
+  hyperkalaemia: 'hyperkalemia',
+  hypokalaemia: 'hypokalemia',
+  hypernatraemia: 'hypernatremia',
+  hyponatraemia: 'hyponatremia',
+  hypercalcaemia: 'hypercalcemia',
+  hypocalcaemia: 'hypocalcemia',
+  hyperglycaemia: 'hyperglycemia',
+  hypoglycaemia: 'hypoglycemia',
+  hyperglycaemic: 'hyperglycemic',
+  hypoglycaemic: 'hypoglycemic',
+  oedema: 'edema',
+  anaemia: 'anemia',
+  haemorrhage: 'hemorrhage',
+  haemorrhagic: 'hemorrhagic',
+  diarrhoea: 'diarrhea',
+  ischaemia: 'ischemia',
+  ischaemic: 'ischemic',
+  oesophageal: 'esophageal',
+  oesophagus: 'esophagus',
+  paediatric: 'pediatric',
+  leukaemia: 'leukemia',
+  haemolysis: 'hemolysis',
+  haemodialysis: 'hemodialysis',
+  haemodynamic: 'hemodynamic',
+  haemodynamically: 'hemodynamically',
+  necrotising: 'necrotizing',
+  nebulised: 'nebulized',
+  ketonaemia: 'ketonemia',
+  glycaemic: 'glycemic',
+  euglycaemic: 'euglycemic',
+};
+
+const ACRONYM_EXPANSIONS: Readonly<Record<string, string[]>> = {
+  hhs: ['hyperosmolar', 'hyperglycemic', 'state'],
+  dka: ['diabetic', 'ketoacidosis'],
+  pe: ['pulmonary', 'embolism'],
+  dvt: ['deep', 'vein', 'thrombosis'],
+  vte: ['venous', 'thromboembolism'],
+  afib: ['atrial', 'fibrillation'],
+  af: ['atrial', 'fibrillation'],
+  aki: ['acute', 'kidney', 'injury'],
+  ckd: ['chronic', 'kidney', 'disease'],
+  cap: ['community', 'acquired', 'pneumonia'],
+  uti: ['urinary', 'tract', 'infection'],
+  stemi: ['myocardial', 'infarction'],
+  nstemi: ['myocardial', 'infarction'],
+  acs: ['acute', 'coronary', 'syndrome'],
+  hfref: ['heart', 'failure'],
+  hfpef: ['heart', 'failure'],
+  chf: ['heart', 'failure'],
+  copd: ['chronic', 'obstructive', 'pulmonary'],
+  ards: ['acute', 'respiratory', 'distress'],
+  tia: ['transient', 'ischemic', 'attack'],
+  ich: ['intracerebral', 'hemorrhage'],
+  sah: ['subarachnoid', 'hemorrhage'],
+  mi: ['myocardial', 'infarction'],
+};
+
+const HIGH_IMPACT_EXACT_OR_PREFIX = [
   'n engl j med',
+  'the new england journal of medicine',
   'new england journal of medicine',
+  'the lancet',
   'lancet',
   'jama',
-  'bmj',
+  'bmj (clinical research ed.)',
   'nature medicine',
   'nat med',
-  'ann intern med',
   'annals of internal medicine',
+  'ann intern med',
   'circulation',
-  'eur heart j',
   'european heart journal',
+  'eur heart j',
+  'journal of the american college of cardiology',
   'j am coll cardiol',
+  'jacc',
   'diabetes care',
   'chest',
+  'american journal of respiratory and critical care medicine',
   'am j respir crit care med',
+  'intensive care medicine',
   'intensive care med',
+  'critical care medicine',
   'crit care med',
   'gastroenterology',
   'hepatology',
   'gut',
   'neurology',
   'stroke',
+  'kidney international',
   'kidney int',
+  'journal of the american society of nephrology',
   'j am soc nephrol',
+  'american journal of kidney diseases',
+  'am j kidney dis',
+  'clinical infectious diseases',
   'clin infect dis',
+  'cochrane database of systematic reviews',
   'cochrane database syst rev',
+  'annals of emergency medicine',
   'ann emerg med',
+  'europace',
+  'diabetologia',
+  'thyroid',
 ];
 
 export interface EvidenceRetrievalResult {
@@ -57,55 +166,147 @@ export interface EvidenceRetrievalResult {
   onlineError?: string;
 }
 
+interface RankedCandidate extends Omit<EvidenceSource, 'index'> {
+  citedByCount: number;
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** Strips HTML tags and normalises whitespace from biomedical abstracts. */
+/** Decodes HTML entities first, then strips HTML/XML tags and normalises whitespace. */
 export function cleanAbstractText(raw: string): string {
   return raw
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&ge;|&#8805;/gi, '≥')
+    .replace(/&le;|&#8804;/gi, '≤')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-/** Checks whether a journal name matches major peer-reviewed clinical journals. */
+/** Cleans overly verbose PubMed journal subtitles (e.g. "Europace : European pacing..."). */
+export function cleanJournalTitle(raw: string): string {
+  const cleaned = cleanAbstractText(raw)
+    .replace(/\s*:\s+.*$/, '')
+    .replace(/\s*=\s+.*$/, '')
+    .replace(/\s*\([^)]*:\s*\d{4}\)$/, '')
+    .trim();
+  return cleaned.length > 0 ? cleaned : 'PubMed Indexed Journal';
+}
+
+/** Checks whether a journal name matches flagship peer-reviewed clinical journals. */
 export function isHighImpactJournal(journal: string): boolean {
-  const lower = journal.trim().toLowerCase();
+  const lower = cleanJournalTitle(journal).toLowerCase();
   if (!lower) return false;
-  return HIGH_IMPACT_JOURNALS.some((j) => lower === j || lower.startsWith(`${j} `) || lower.includes(j));
+  if (lower === 'bmj') return true;
+  if (lower.startsWith('bmj open')) return false;
+  return HIGH_IMPACT_EXACT_OR_PREFIX.some((j) => lower === j || lower.startsWith(`${j} `));
 }
 
-/** Extracts focused biomedical search terms from a natural-language clinical question. */
-export function buildClinicalSearchQuery(question: string): string {
-  const cleaned = question
-    .replace(/[?!.,;:()[\]{}"']/g, ' ')
+function isNonHumanStudy(title: string, journal: string): boolean {
+  const hay = `${title} ${journal}`.toLowerCase();
+  return NON_HUMAN_MARKERS.some((m) => hay.includes(m));
+}
+
+function normalizeToken(word: string): string {
+  const lower = word.toLowerCase();
+  return UK_TO_US_SPELLING[lower] ?? lower;
+}
+
+/** Tokenizes text into normalized lowercase biomedical tokens (splitting slashes & hyphens). */
+function extractNormalizedTokens(text: string): string[] {
+  const cleaned = text
+    .replace(/[\/\\\-–—?!.,;:()[\]{}"'⁺⁻]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return '';
+  if (!cleaned) return [];
 
-  const tokens = cleaned.split(' ').filter((w) => {
-    const lower = w.toLowerCase();
-    if (lower.length <= 1) return false;
-    return !STOP_WORDS.has(lower);
-  });
-
-  const unique: string[] = [];
+  const out: string[] = [];
   const seen = new Set<string>();
+  for (const raw of cleaned.split(' ')) {
+    const norm = normalizeToken(raw);
+    if (norm.length <= 1 || STOP_WORDS.has(norm)) continue;
+    if (/^\d+(?:\.\d+)?$/.test(norm) && !/^20\d{2}$/.test(norm)) continue;
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      out.push(norm);
+    }
+  }
+  return out;
+}
+
+/** Extracts specific disease/drug/clinical entity terms (excluding generic meta-words). */
+export function extractCoreMedicalTerms(question: string): string[] {
+  const tokens = extractNormalizedTokens(question);
+  const specific: string[] = [];
+  const seen = new Set<string>();
+
+  const pushTerm = (term: string): void => {
+    if (!seen.has(term) && term.length >= 2) {
+      seen.add(term);
+      specific.push(term);
+    }
+  };
+
   for (const t of tokens) {
-    const k = t.toLowerCase();
-    if (!seen.has(k)) {
-      seen.add(k);
-      unique.push(t);
+    const expanded = ACRONYM_EXPANSIONS[t];
+    if (expanded) {
+      for (const e of expanded) {
+        if (!GENERIC_CLINICAL_TERMS.has(e)) pushTerm(e);
+      }
+      continue;
+    }
+    if (!GENERIC_CLINICAL_TERMS.has(t)) {
+      pushTerm(t);
+    }
+  }
+  return specific;
+}
+
+/** Builds a clean, PubMed/Europe PMC–friendly biomedical search query from natural language. */
+export function buildClinicalSearchQuery(question: string, priorTopicContext?: string): string {
+  const core = extractCoreMedicalTerms(question);
+  const allTokens = extractNormalizedTokens(question);
+
+  // If this looks like a short follow-up question ("What if potassium is 3.0?"), inherit topic terms
+  const mergedCore = [...core];
+  if (mergedCore.length < 2 && priorTopicContext) {
+    for (const pt of extractCoreMedicalTerms(priorTopicContext)) {
+      if (!mergedCore.includes(pt)) mergedCore.push(pt);
+      if (mergedCore.length >= 4) break;
     }
   }
 
-  return unique.slice(0, 8).join(' ') || cleaned.slice(0, 100);
+  // Pick up to 4 highest-signal specific medical terms + at most 1 useful clinical intent word
+  const queryTerms = mergedCore.slice(0, 4);
+  if (queryTerms.length < 5) {
+    const intent = allTokens.find((t) =>
+      ['guideline', 'guidelines', 'consensus', 'treatment', 'management', 'diagnosis', 'thrombolysis', 'anticoagulation', 'antibiotics', 'dosing'].includes(t),
+    );
+    if (intent && !queryTerms.includes(intent)) {
+      queryTerms.push(intent);
+    }
+  }
+
+  if (queryTerms.length > 0) return queryTerms.join(' ');
+  return allTokens.slice(0, 5).join(' ');
+}
+
+function buildBroadFallbackQuery(question: string, priorTopicContext?: string): string {
+  const core = extractCoreMedicalTerms(question);
+  if (core.length >= 2) return core.slice(0, 3).join(' ');
+  if (priorTopicContext) {
+    const merged = [...core, ...extractCoreMedicalTerms(priorTopicContext)];
+    const unique = Array.from(new Set(merged));
+    if (unique.length >= 2) return unique.slice(0, 3).join(' ');
+  }
+  return buildClinicalSearchQuery(question, priorTopicContext);
 }
 
 function inferEvidenceBadge(pubTypes: string[], title: string): string {
@@ -125,7 +326,7 @@ function inferEvidenceBadge(pubTypes: string[], title: string): string {
   return 'Peer-Reviewed Study';
 }
 
-function truncateExcerpt(text: string, maxChars = 700): string {
+function truncateExcerpt(text: string, maxChars = 850): string {
   const cleaned = cleanAbstractText(text);
   if (cleaned.length <= maxChars) return cleaned;
   const cut = cleaned.slice(0, maxChars);
@@ -136,13 +337,13 @@ function truncateExcerpt(text: string, maxChars = 700): string {
   return `${cut.trimEnd()}…`;
 }
 
-async function fetchWithTimeout(fetcher: FetchLike, url: string): Promise<Response> {
+async function fetchWithTimeout(fetcher: FetchLike, url: string, accept = 'application/json'): Promise<Response> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
   try {
     return await fetcher(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: accept },
       ...(controller ? { signal: controller.signal } : {}),
     });
   } finally {
@@ -150,13 +351,75 @@ async function fetchWithTimeout(fetcher: FetchLike, url: string): Promise<Respon
   }
 }
 
-/** Parses Europe PMC JSON results into verified EvidenceSource entries (excludes preprints). */
-export function parseEuropePmcResults(raw: unknown): Omit<EvidenceSource, 'index'>[] {
+function rankCandidates(candidates: RankedCandidate[], queryTerms: readonly string[]): Omit<EvidenceSource, 'index'>[] {
+  const meaningfulTerms = queryTerms.filter((t) => t.length >= 3);
+
+  const scored: { score: number; candidate: RankedCandidate }[] = [];
+  for (const c of candidates) {
+    const titleLower = c.title.toLowerCase();
+    const absLower = c.abstractExcerpt.toLowerCase();
+    let titleHits = 0;
+    let absHits = 0;
+    let score = 0;
+
+    // 1. Topical match in title & abstract (prevents unrelated full-text footnote hits)
+    for (const term of meaningfulTerms) {
+      if (titleLower.includes(term)) {
+        titleHits += 1;
+        score += 9;
+      } else if (absLower.includes(term)) {
+        absHits += 1;
+        score += 2.5;
+      }
+    }
+
+    // Drop articles that only matched in buried full-text footnotes and not in title/abstract
+    if (meaningfulTerms.length > 0 && titleHits === 0 && absHits === 0) {
+      continue;
+    }
+
+    // Bonus for hitting multiple specific query concepts in the title
+    if (titleHits >= 2) score += 5;
+
+    // 2. Evidence hierarchy
+    if (c.evidenceBadge === 'Clinical Guideline') score += 6;
+    else if (c.evidenceBadge === 'Systematic Review') score += 5;
+    else if (c.evidenceBadge === 'Clinical Trial') score += 3.5;
+    else if (c.evidenceBadge === 'Peer-Reviewed Review') score += 2;
+
+    // 3. Journal impact & peer-review rigour
+    if (c.isHighImpactJournal) score += 4;
+    const jLower = c.journal.toLowerCase();
+    if (jLower === 'cureus' || jLower.includes('case reports')) score -= 4;
+
+    // 4. Recency & citation weight
+    const yr = Number(c.year);
+    if (Number.isFinite(yr)) {
+      if (yr >= 2020) score += 2;
+      else if (yr >= 2016) score += 1;
+      else if (yr < 2010) score -= 2;
+    }
+    if (c.citedByCount >= 100) score += 3;
+    else if (c.citedByCount >= 25) score += 2;
+    else if (c.citedByCount >= 5) score += 1;
+
+    scored.push({ score, candidate: c });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map(({ candidate }) => {
+    const { citedByCount: _drop, ...source } = candidate;
+    return source;
+  });
+}
+
+/** Parses Europe PMC JSON results into verified human clinical EvidenceSource entries (excludes preprints & veterinary/animal studies). */
+export function parseEuropePmcResults(raw: unknown, queryTerms: readonly string[] = []): Omit<EvidenceSource, 'index'>[] {
   if (!isRecord(raw) || !isRecord(raw.resultList) || !Array.isArray(raw.resultList.result)) {
     return [];
   }
 
-  const out: Omit<EvidenceSource, 'index'>[] = [];
+  const out: RankedCandidate[] = [];
   const seenIds = new Set<string>();
 
   for (const item of raw.resultList.result) {
@@ -178,19 +441,23 @@ export function parseEuropePmcResults(raw: unknown): Omit<EvidenceSource, 'index
 
     const id = pmid ? `PMID:${pmid}` : pmcid ? `PMCID:${pmcid}` : `DOI:${doi!}`;
     if (seenIds.has(id)) continue;
+
+    let rawJournal = '';
+    if (isRecord(item.journalInfo) && isRecord(item.journalInfo.journal) && typeof item.journalInfo.journal.title === 'string') {
+      rawJournal = item.journalInfo.journal.title.trim();
+    } else if (typeof item.journalTitle === 'string') {
+      rawJournal = item.journalTitle.trim();
+    }
+    const journal = cleanJournalTitle(rawJournal);
+
+    // Exclude veterinary and pure animal-model papers
+    if (isNonHumanStudy(title, journal)) continue;
+
     seenIds.add(id);
 
     const authors = typeof item.authorString === 'string' && item.authorString.trim().length > 0
       ? item.authorString.trim().replace(/\.$/, '')
       : 'Peer-reviewed authors';
-
-    let journal = '';
-    if (isRecord(item.journalInfo) && isRecord(item.journalInfo.journal) && typeof item.journalInfo.journal.title === 'string') {
-      journal = item.journalInfo.journal.title.trim();
-    } else if (typeof item.journalTitle === 'string') {
-      journal = item.journalTitle.trim();
-    }
-    if (!journal) journal = 'PubMed Indexed Journal';
 
     const year = typeof item.pubYear === 'string' && /^\d{4}$/.test(item.pubYear.trim())
       ? item.pubYear.trim()
@@ -202,6 +469,8 @@ export function parseEuropePmcResults(raw: unknown): Omit<EvidenceSource, 'index
         if (typeof pt === 'string') pubTypes.push(pt);
       }
     }
+
+    const citedByCount = typeof item.citedByCount === 'number' && Number.isFinite(item.citedByCount) ? item.citedByCount : 0;
 
     const url = pmid
       ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`
@@ -220,93 +489,109 @@ export function parseEuropePmcResults(raw: unknown): Omit<EvidenceSource, 'index
       ...(doi ? { doi } : {}),
       url,
       evidenceBadge: inferEvidenceBadge(pubTypes, title),
-      abstractExcerpt: truncateExcerpt(abstractText, 800),
+      abstractExcerpt: truncateExcerpt(abstractText, 850),
       isHighImpactJournal: isHighImpactJournal(journal),
+      citedByCount,
     });
   }
 
-  // Prefer guidelines / systematic reviews / high-impact journals first
-  return out.sort((a, b) => {
-    const scoreA =
-      (a.evidenceBadge === 'Clinical Guideline' ? 3 : a.evidenceBadge === 'Systematic Review' ? 2 : 0) +
-      (a.isHighImpactJournal ? 2 : 0);
-    const scoreB =
-      (b.evidenceBadge === 'Clinical Guideline' ? 3 : b.evidenceBadge === 'Systematic Review' ? 2 : 0) +
-      (b.isHighImpactJournal ? 2 : 0);
-    return scoreB - scoreA;
-  });
+  return rankCandidates(out, queryTerms);
 }
 
-/** Searches Europe PMC (covering all PubMed/MEDLINE peer-reviewed articles, excluding preprints). */
+/**
+ * Searches Europe PMC (indexing all PubMed/MEDLINE & PMC peer-reviewed articles).
+ * Runs a high-evidence guideline/review/RCT pass alongside a cited peer-reviewed pass,
+ * strictly excluding preprints, case reports, and non-human veterinary studies.
+ */
 export async function searchEuropePmc(
   clinicalQuery: string,
   fetcher: FetchLike = fetch,
   limit = 5,
+  rankingTerms: readonly string[] = [],
 ): Promise<Omit<EvidenceSource, 'index'>[]> {
   if (!clinicalQuery.trim()) return [];
-  // Restrict to peer-reviewed MEDLINE/PubMed & PMC with abstracts (no preprints)
-  const fullQuery = `(${clinicalQuery}) AND (SRC:MED OR SRC:PMC) AND HAS_ABSTRACT:Y`;
-  const url =
-    `https://www.ebi.ac.uk/europepmc/webservices/rest/search` +
-    `?query=${encodeURIComponent(fullQuery)}&format=json&resultType=core&pageSize=${Math.min(limit + 3, 10)}&sort=RELEVANCE`;
+  const baseFilter =
+    `(${clinicalQuery}) AND (SRC:MED OR SRC:PMC) AND HAS_ABSTRACT:Y AND LANG:eng AND NOT PUB_TYPE:"Case Reports"`;
 
-  const res = await fetchWithTimeout(fetcher, url);
-  if (!res.ok) {
-    throw new Error(`Europe PMC returned HTTP ${res.status}`);
+  const highEvidenceFilter =
+    `${baseFilter} AND (PUB_TYPE:"Practice Guideline" OR PUB_TYPE:"Guideline" OR PUB_TYPE:"Consensus Development Conference" OR PUB_TYPE:"Systematic Review" OR PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Randomized Controlled Trial" OR TITLE:guideline OR TITLE:consensus)`;
+
+  const highEvUrl =
+    `https://www.ebi.ac.uk/europepmc/webservices/rest/search` +
+    `?query=${encodeURIComponent(highEvidenceFilter)}&format=json&resultType=core&pageSize=8`;
+
+  const citedUrl =
+    `https://www.ebi.ac.uk/europepmc/webservices/rest/search` +
+    `?query=${encodeURIComponent(`${baseFilter} AND PUB_YEAR:[2016 TO 2030]`)}&format=json&resultType=core&pageSize=8&sort=CITED desc`;
+
+  const [highRes, citedRes] = await Promise.allSettled([
+    fetchWithTimeout(fetcher, highEvUrl),
+    fetchWithTimeout(fetcher, citedUrl),
+  ]);
+
+  const combinedRaw: unknown[] = [];
+  let anySuccess = false;
+  let lastError: Error | null = null;
+
+  for (const outcome of [highRes, citedRes]) {
+    if (outcome.status === 'fulfilled') {
+      if (outcome.value.ok) {
+        anySuccess = true;
+        const data = (await outcome.value.json()) as unknown;
+        if (isRecord(data) && isRecord(data.resultList) && Array.isArray(data.resultList.result)) {
+          combinedRaw.push(...data.resultList.result);
+        }
+      } else {
+        lastError = new Error(`Europe PMC returned HTTP ${outcome.value.status}`);
+      }
+    } else {
+      lastError = outcome.reason instanceof Error ? outcome.reason : new Error('Europe PMC request failed');
+    }
   }
-  const data = (await res.json()) as unknown;
-  return parseEuropePmcResults(data).slice(0, limit);
+
+  if (!anySuccess && lastError) {
+    throw lastError;
+  }
+
+  return parseEuropePmcResults({ resultList: { result: combinedRaw } }, rankingTerms).slice(0, limit);
 }
 
-/** Fallback search via NCBI PubMed E-utilities (esearch + esummary). */
-export async function searchPubMedSummary(
-  clinicalQuery: string,
-  fetcher: FetchLike = fetch,
-  limit = 4,
-): Promise<Omit<EvidenceSource, 'index'>[]> {
-  if (!clinicalQuery.trim()) return [];
-  const searchUrl =
-    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi` +
-    `?db=pubmed&retmode=json&retmax=${limit}&sort=relevance&term=${encodeURIComponent(clinicalQuery)}`;
-  const searchRes = await fetchWithTimeout(fetcher, searchUrl);
-  if (!searchRes.ok) throw new Error(`PubMed search returned HTTP ${searchRes.status}`);
-  const searchJson = (await searchRes.json()) as unknown;
-  if (!isRecord(searchJson) || !isRecord(searchJson.esearchresult) || !Array.isArray(searchJson.esearchresult.idlist)) {
-    return [];
-  }
-  const pmids = searchJson.esearchresult.idlist.filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id));
-  if (pmids.length === 0) return [];
+/** Parses PubMed `efetch` XML response into full-abstract verified sources. */
+export function parsePubMedXml(xml: string, rankingTerms: readonly string[] = []): Omit<EvidenceSource, 'index'>[] {
+  const articles = xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) ?? [];
+  const out: RankedCandidate[] = [];
 
-  const summaryUrl =
-    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi` +
-    `?db=pubmed&retmode=json&id=${pmids.join(',')}`;
-  const sumRes = await fetchWithTimeout(fetcher, summaryUrl);
-  if (!sumRes.ok) throw new Error(`PubMed summary returned HTTP ${sumRes.status}`);
-  const sumJson = (await sumRes.json()) as unknown;
-  if (!isRecord(sumJson) || !isRecord(sumJson.result)) return [];
+  for (const block of articles) {
+    const pmid = block.match(/<PMID[^>]*>(\d+)<\/PMID>/)?.[1]?.trim();
+    const rawTitle = block.match(/<ArticleTitle>([\s\S]*?)<\/ArticleTitle>/)?.[1] ?? '';
+    const title = cleanAbstractText(rawTitle);
+    const abstractMatches = Array.from(block.matchAll(/<AbstractText([^>]*)>([\s\S]*?)<\/AbstractText>/g));
+    const abstractParts = abstractMatches
+      .map((m) => {
+        const label = m[1]?.match(/Label="([^"]+)"/i)?.[1];
+        const body = cleanAbstractText(m[2] ?? '');
+        if (!body) return '';
+        return label ? `${label}: ${body}` : body;
+      })
+      .filter(Boolean);
+    const abstractText = abstractParts.join(' ');
+    if (!pmid || !title || abstractText.length < 40) continue;
 
-  const out: Omit<EvidenceSource, 'index'>[] = [];
-  for (const pmid of pmids) {
-    const rec = sumJson.result[pmid];
-    if (!isRecord(rec)) continue;
-    const title = typeof rec.title === 'string' ? cleanAbstractText(rec.title) : '';
-    if (!title) continue;
-    const journal = typeof rec.fulljournalname === 'string' && rec.fulljournalname.trim().length > 0
-      ? rec.fulljournalname.trim()
-      : typeof rec.source === 'string'
-        ? rec.source.trim()
-        : 'PubMed Indexed Journal';
-    const pubdate = typeof rec.pubdate === 'string' ? rec.pubdate : '';
-    const yearMatch = pubdate.match(/\b(19|20)\d{2}\b/);
-    const year = yearMatch?.[0] ?? 'n.d.';
-    const authorNames = Array.isArray(rec.authors)
-      ? rec.authors
-          .map((a) => (isRecord(a) && typeof a.name === 'string' ? a.name : ''))
-          .filter(Boolean)
-          .slice(0, 4)
-      : [];
-    const authors = authorNames.length > 0 ? `${authorNames.join(', ')}${Array.isArray(rec.authors) && rec.authors.length > 4 ? ' et al.' : ''}` : 'Peer-reviewed authors';
-    const pubTypes = Array.isArray(rec.pubtype) ? rec.pubtype.filter((p): p is string => typeof p === 'string') : [];
+    const rawJournal = block.match(/<Journal>[\s\S]*?<Title>([\s\S]*?)<\/Title>/)?.[1] ?? '';
+    const journal = cleanJournalTitle(rawJournal);
+    if (isNonHumanStudy(title, journal)) continue;
+
+    const year =
+      block.match(/<PubDate>[\s\S]*?<Year>(\d{4})<\/Year>/)?.[1] ??
+      block.match(/<PubDate>[\s\S]*?<MedlineDate>[^<]*?(\d{4})/)?.[1] ??
+      'n.d.';
+    const doi = block.match(/<ArticleId IdType="doi">([^<]+)<\/ArticleId>/)?.[1]?.trim();
+
+    const authorMatches = Array.from(block.matchAll(/<Author[^>]*>[\s\S]*?<LastName>([^<]+)<\/LastName>(?:[\s\S]*?<Initials>([^<]+)<\/Initials>)?[\s\S]*?<\/Author>/g));
+    const authorNames = authorMatches.slice(0, 4).map((m) => `${m[1]?.trim() ?? ''}${m[2] ? ` ${m[2].trim()}` : ''}`.trim()).filter(Boolean);
+    const authors = authorNames.length > 0 ? `${authorNames.join(', ')}${authorMatches.length > 4 ? ' et al.' : ''}` : 'Peer-reviewed authors';
+
+    const pubTypes = Array.from(block.matchAll(/<PublicationType[^>]*>([^<]+)<\/PublicationType>/g)).map((m) => cleanAbstractText(m[1] ?? ''));
 
     out.push({
       id: `PMID:${pmid}`,
@@ -316,46 +601,96 @@ export async function searchPubMedSummary(
       journal,
       year,
       pmid,
+      ...(doi ? { doi } : {}),
       url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
       evidenceBadge: inferEvidenceBadge(pubTypes, title),
-      abstractExcerpt: `${title} — Published in ${journal} (${year}). Open PubMed link for full abstract and clinical protocol details.`,
+      abstractExcerpt: truncateExcerpt(abstractText, 850),
       isHighImpactJournal: isHighImpactJournal(journal),
+      citedByCount: 0,
     });
   }
-  return out;
+
+  return rankCandidates(out, rankingTerms);
 }
 
-/** Searches CardioPulse's built-in + imported peer-reviewed case bank (100% offline verified fallback). */
+/** Fallback search via NCBI PubMed E-utilities (`esearch` + `efetch` XML with full abstracts). */
+export async function searchPubMedWithAbstracts(
+  clinicalQuery: string,
+  fetcher: FetchLike = fetch,
+  limit = 5,
+  rankingTerms: readonly string[] = [],
+): Promise<Omit<EvidenceSource, 'index'>[]> {
+  if (!clinicalQuery.trim()) return [];
+  const searchUrl =
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi` +
+    `?db=pubmed&retmode=json&retmax=${Math.min(limit + 3, 8)}&sort=relevance&term=${encodeURIComponent(`${clinicalQuery} AND hasabstract[text] AND english[la] AND humans[mh]`)}`;
+  const searchRes = await fetchWithTimeout(fetcher, searchUrl);
+  if (!searchRes.ok) throw new Error(`PubMed search returned HTTP ${searchRes.status}`);
+  const searchJson = (await searchRes.json()) as unknown;
+  if (!isRecord(searchJson) || !isRecord(searchJson.esearchresult) || !Array.isArray(searchJson.esearchresult.idlist)) {
+    return [];
+  }
+  const pmids = searchJson.esearchresult.idlist.filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id));
+  if (pmids.length === 0) return [];
+
+  const fetchUrl =
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi` +
+    `?db=pubmed&retmode=xml&id=${pmids.join(',')}`;
+  const xmlRes = await fetchWithTimeout(fetcher, fetchUrl, 'application/xml, text/xml');
+  if (!xmlRes.ok) throw new Error(`PubMed efetch returned HTTP ${xmlRes.status}`);
+  const xml = await xmlRes.text();
+  return parsePubMedXml(xml, rankingTerms).slice(0, limit);
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasWordMatch(haystack: string, term: string): boolean {
+  if (term.length < 3) return false;
+  const rx = new RegExp(`\\b${escapeRegExp(term)}`, 'i');
+  return rx.test(haystack);
+}
+
+/**
+ * Searches CardioPulse's built-in + imported peer-reviewed case bank (100% offline verified fallback).
+ * Strictly requires at least one specific disease/drug term to match the case's diagnosis, title,
+ * subtitle, or tags so unrelated conditions are never injected as sources.
+ */
 export function searchLocalCaseBank(
   question: string,
   allCases: readonly ClinicalCase[],
   limit = 2,
+  priorTopicContext?: string,
 ): Omit<EvidenceSource, 'index'>[] {
-  const query = buildClinicalSearchQuery(question).toLowerCase();
-  if (!query) return [];
-  const terms = query.split(' ').filter((t) => t.length >= 2);
-  if (terms.length === 0) return [];
+  let specificTerms = extractCoreMedicalTerms(question);
+  if (specificTerms.length < 1 && priorTopicContext) {
+    specificTerms = extractCoreMedicalTerms(priorTopicContext);
+  }
+  if (specificTerms.length === 0) return [];
 
   const scored: { score: number; c: ClinicalCase }[] = [];
   for (const c of allCases) {
     const correctDx = c.differentials.find((d) => d.id === c.correctDiagnosisId)?.label ?? '';
-    const titleHay = `${c.title} ${c.subtitle} ${correctDx} ${c.specialty} ${c.tags.join(' ')}`.toLowerCase();
-    const bodyHay = `${c.explanation} ${c.keyPoints.join(' ')} ${c.pitfalls.join(' ')}`.toLowerCase();
+    const primaryHay = extractNormalizedTokens(`${c.title} ${c.subtitle} ${correctDx} ${c.tags.join(' ')}`).join(' ');
+    const bodyHay = extractNormalizedTokens(`${c.explanation} ${c.keyPoints.join(' ')}`).join(' ');
 
+    let primaryHits = 0;
+    let bodyHits = 0;
     let score = 0;
-    let matchedTerms = 0;
-    for (const term of terms) {
-      if (titleHay.includes(term)) {
-        score += 4;
-        matchedTerms += 1;
-      } else if (bodyHay.includes(term)) {
+
+    for (const term of specificTerms) {
+      if (hasWordMatch(primaryHay, term)) {
+        primaryHits += 1;
+        score += 5;
+      } else if (hasWordMatch(bodyHay, term)) {
+        bodyHits += 1;
         score += 1.5;
-        matchedTerms += 1;
       }
     }
-    // Require meaningful overlap so unrelated cases are never injected as sources
-    const ratio = matchedTerms / terms.length;
-    if (score >= 4 && (matchedTerms >= 2 || (terms.length === 1 && matchedTerms === 1) || ratio >= 0.5)) {
+
+    // Strict relevance gate: must match at least one specific disease/drug term in primary diagnosis/title/tags
+    if (primaryHits >= 1 && (primaryHits >= 2 || primaryHits + bodyHits >= Math.min(2, specificTerms.length))) {
       scored.push({ score, c });
     }
   }
@@ -364,7 +699,7 @@ export function searchLocalCaseBank(
   return scored.slice(0, limit).map(({ c }) => {
     const dxLabel = c.differentials.find((d) => d.id === c.correctDiagnosisId)?.label ?? c.title;
     const keyBullets = c.keyPoints.slice(0, 3).join(' ');
-    const excerpt = truncateExcerpt(`${c.explanation} Key clinical points: ${keyBullets}`, 800);
+    const excerpt = truncateExcerpt(`${c.explanation} Key clinical points: ${keyBullets}`, 850);
     return {
       id: `CASE:${c.id}`,
       sourceType: 'guideline_bank' as const,
@@ -382,31 +717,65 @@ export function searchLocalCaseBank(
 
 /**
  * Retrieves verified peer-reviewed clinical evidence from Europe PMC (PubMed/MEDLINE)
- * with PubMed E-utilities fallback plus relevant local verified case bank references.
+ * using guideline + highly-cited parallel passes, progressive relaxation, NCBI PubMed
+ * `efetch` XML fallback, and strictly matched verified local case-bank references.
  */
 export async function retrieveVerifiedEvidence(
   question: string,
   allCases: readonly ClinicalCase[],
   fetcher: FetchLike = fetch,
+  priorTopicContext?: string,
 ): Promise<EvidenceRetrievalResult> {
-  const queryUsed = buildClinicalSearchQuery(question);
-  if (!queryUsed) {
+  const focusedQuery = buildClinicalSearchQuery(question, priorTopicContext);
+  const broadQuery = buildBroadFallbackQuery(question, priorTopicContext);
+  const rankingTerms = extractCoreMedicalTerms(
+    priorTopicContext && extractCoreMedicalTerms(question).length < 2 ? `${question} ${priorTopicContext}` : question,
+  );
+
+  if (!focusedQuery) {
     return { queryUsed: '', sources: [], onlineAttempted: false, onlineFailed: false };
   }
 
   let onlineSources: Omit<EvidenceSource, 'index'>[] = [];
+  let queryUsed = focusedQuery;
   let onlineFailed = false;
   let onlineError: string | undefined;
 
+  const mergeUnique = (
+    existing: Omit<EvidenceSource, 'index'>[],
+    incoming: Omit<EvidenceSource, 'index'>[],
+  ): Omit<EvidenceSource, 'index'>[] => {
+    const seen = new Set(existing.map((s) => s.id));
+    const merged = [...existing];
+    for (const item of incoming) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  };
+
   try {
-    onlineSources = await searchEuropePmc(queryUsed, fetcher, 5);
+    onlineSources = await searchEuropePmc(focusedQuery, fetcher, 5, rankingTerms);
+    // Progressive relaxation: if focused query yielded < 3 peer-reviewed articles, broaden to core entities
+    if (onlineSources.length < 3 && broadQuery && broadQuery !== focusedQuery) {
+      const broadened = await searchEuropePmc(broadQuery, fetcher, 5, rankingTerms);
+      if (broadened.length > 0) {
+        onlineSources = mergeUnique(onlineSources, broadened).slice(0, 5);
+        if (broadened.length >= onlineSources.length) {
+          queryUsed = broadQuery;
+        }
+      }
+    }
     if (onlineSources.length === 0) {
-      onlineSources = await searchPubMedSummary(queryUsed, fetcher, 4);
+      onlineSources = await searchPubMedWithAbstracts(broadQuery || focusedQuery, fetcher, 5, rankingTerms);
     }
   } catch (err) {
-    // Try PubMed E-utilities if Europe PMC failed
+    // Fallback to NCBI PubMed E-utilities with full XML abstracts
     try {
-      onlineSources = await searchPubMedSummary(queryUsed, fetcher, 4);
+      onlineSources = await searchPubMedWithAbstracts(broadQuery || focusedQuery, fetcher, 5, rankingTerms);
+      queryUsed = broadQuery || focusedQuery;
     } catch (err2) {
       onlineFailed = true;
       const msg = err2 instanceof Error ? err2.message : err instanceof Error ? err.message : 'Network error';
@@ -416,7 +785,7 @@ export async function retrieveVerifiedEvidence(
     }
   }
 
-  const localMatches = searchLocalCaseBank(question, allCases, onlineSources.length === 0 ? 3 : 1);
+  const localMatches = searchLocalCaseBank(question, allCases, onlineSources.length === 0 ? 3 : 1, priorTopicContext);
 
   const combined = [...onlineSources, ...localMatches].slice(0, MAX_SOURCES);
   const indexed: EvidenceSource[] = combined.map((s, i) => ({
@@ -453,7 +822,7 @@ export function extractCitedIndices(text: string, maxIndex: number): number[] {
 
 /** Removes any hallucinated out-of-range bracket citations (e.g. [9] when only 4 sources exist). */
 export function sanitizeCitations(text: string, maxIndex: number): string {
-  return text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (full, inner: string) => {
+  return text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (_full, inner: string) => {
     const valid = inner
       .split(',')
       .map((p) => Number(p.trim()))
@@ -463,12 +832,16 @@ export function sanitizeCitations(text: string, maxIndex: number): string {
   });
 }
 
-function pickKeySentence(excerpt: string, queryTerms: string[]): string {
-  const sentences = excerpt
+function pickKeySentence(excerpt: string, queryTerms: readonly string[]): string {
+  const cleaned = excerpt.replace(
+    /\b(?:BACKGROUND|OBJECTIVE|OBJECTIVES|PURPOSE|AIMS?|METHODS?|RESULTS?|CONCLUSIONS?|IMPORTANCE|CONTEXT|SUMMARY)\s*:\s*/gi,
+    '',
+  );
+  const sentences = cleaned
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 25);
-  if (sentences.length === 0) return excerpt.slice(0, 260);
+    .filter((s) => s.length >= 35);
+  if (sentences.length === 0) return cleaned.slice(0, 280);
 
   let best = sentences[0]!;
   let bestScore = -1;
@@ -476,17 +849,24 @@ function pickKeySentence(excerpt: string, queryTerms: string[]): string {
     const lower = s.toLowerCase();
     let score = 0;
     for (const t of queryTerms) {
-      if (lower.includes(t)) score += 2;
+      if (t.length >= 3 && lower.includes(t)) score += 2;
     }
-    if (/\b(recommend|first-line|treatment|manage|indicat|diagnos|threshold|mg|mmol|mortality|benefit|guideline|conclu)/i.test(s)) {
-      score += 2;
+    if (
+      /\b(recommend|first-line|treatment|manage|indicat|diagnos|threshold|mg|mmol|units\/kg|mortality|benefit|guideline|conclu|target|administer|stabilis|stabiliz|infusion)/i.test(
+        s,
+      )
+    ) {
+      score += 3;
+    }
+    if (/\b(we searched|medline|pubmed|cochrane|database|retrospective analysis|electronic health records)\b/i.test(lower)) {
+      score -= 2;
     }
     if (score > bestScore) {
       bestScore = score;
       best = s;
     }
   }
-  return best.length > 320 ? `${best.slice(0, 317)}…` : best;
+  return best.length > 340 ? `${best.slice(0, 337)}…` : best;
 }
 
 /**
@@ -507,7 +887,7 @@ export function buildVerifiedEvidenceAnswer(
     );
   }
 
-  const terms = buildClinicalSearchQuery(question).toLowerCase().split(' ').filter((t) => t.length >= 2);
+  const terms = extractCoreMedicalTerms(question);
   const top = sources[0]!;
   const leadSentence = pickKeySentence(top.abstractExcerpt, terms);
 

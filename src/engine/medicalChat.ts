@@ -303,7 +303,8 @@ export async function askMedicalAssistant({
   const createdAt = new Date().toISOString();
 
   onStatus?.('Searching PubMed & Europe PMC…');
-  const retrieval = await retrieveVerifiedEvidence(question, allCases, fetcher);
+  const lastUserTurn = [...history].reverse().find((m) => m.role === 'user')?.content;
+  const retrieval = await retrieveVerifiedEvidence(question, allCases, fetcher, lastUserTurn);
   const sources = retrieval.sources;
 
   if (sources.length === 0) {

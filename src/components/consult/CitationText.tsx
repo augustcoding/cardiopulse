@@ -24,14 +24,19 @@ function tokenizeInline(line: string, maxCitation: number): InlineToken[] {
     const isBold = part.startsWith('**') && part.endsWith('**') && part.length > 4;
     const content = isBold ? part.slice(2, -2) : part;
 
-    const citeParts = content.split(/(\[\d+\])/g);
+    const citeParts = content.split(/(\[\d+(?:\s*,\s*\d+)*\])/g);
     for (const cp of citeParts) {
       if (!cp) continue;
-      const match = cp.match(/^\[(\d+)\]$/);
+      const match = cp.match(/^\[(\d+(?:\s*,\s*\d+)*)\]$/);
       if (match) {
-        const idx = Number(match[1]);
-        if (Number.isInteger(idx) && idx >= 1 && idx <= maxCitation) {
-          tokens.push({ kind: 'citation', index: idx });
+        const nums = (match[1] ?? '')
+          .split(',')
+          .map((n) => Number(n.trim()))
+          .filter((idx) => Number.isInteger(idx) && idx >= 1 && idx <= maxCitation);
+        if (nums.length > 0) {
+          for (const idx of nums) {
+            tokens.push({ kind: 'citation', index: idx });
+          }
           continue;
         }
       }

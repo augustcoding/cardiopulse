@@ -2,7 +2,7 @@
   "expo": {
     "name": "CardioPulse",
     "slug": "cardiopulse",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cardiopulse",
@@ -10,7 +10,8 @@
     "backgroundColor": "#0B1220",
     "android": {
       "package": "com.cardiopulse.app",
-      "versionCode": 3,
+      "versionCode": 4,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#0B1220",
         "foregroundImage": "./assets/images/android-icon-foreground.png"

@@ -19,9 +19,11 @@ import {
   buildClinicalSearchQuery,
   buildVerifiedEvidenceAnswer,
   cleanAbstractText,
+  cleanJournalTitle,
   extractCitedIndices,
   isHighImpactJournal,
   parseEuropePmcResults,
+  parsePubMedXml,
   sanitizeCitations,
   searchLocalCaseBank,
 } from '../src/engine/medicalEvidence';
@@ -500,13 +502,27 @@ if (fs.existsSync(feedDir)) {
 
 // ============================================================ Vera Consult (verified medical RAG engine)
 eq(
-  'buildClinicalSearchQuery strips filler words',
+  'buildClinicalSearchQuery strips filler and keeps specific medical terms',
   buildClinicalSearchQuery('What is the first-line treatment for acute pulmonary embolism?'),
-  'first-line treatment acute pulmonary embolism',
+  'pulmonary embolism treatment',
 );
-eq('cleanAbstractText removes HTML tags', cleanAbstractText('<h4>Background</h4> <p>Insulin &amp; fluids.</p>'), 'Background Insulin & fluids.');
+check(
+  'buildClinicalSearchQuery normalizes UK spelling and slashes',
+  buildClinicalSearchQuery('ADA/EASD insulin/fluid hyperkalaemia HHS').includes('hyperkalemia') &&
+    buildClinicalSearchQuery('ADA/EASD insulin/fluid hyperkalaemia HHS').includes('ada'),
+);
+check(
+  'buildClinicalSearchQuery carries prior clinical context for short follow-ups',
+  buildClinicalSearchQuery('What if potassium is 3.0?', '2024 ADA/EASD management for HHS').includes('hyperosmolar'),
+);
+eq('cleanAbstractText removes raw HTML tags', cleanAbstractText('<h4>Background</h4> <p>Insulin &amp; fluids.</p>'), 'Background Insulin & fluids.');
+eq('cleanAbstractText removes encoded HTML tags', cleanAbstractText('Sepsis: from &lt;i&gt;bundles&lt;/i&gt; to biology.'), 'Sepsis: from bundles to biology.');
+eq('cleanJournalTitle strips verbose PubMed subtitle', cleanJournalTitle('Europace : European pacing, arrhythmias, and cardiac electrophysiology'), 'Europace');
 check('isHighImpactJournal detects NEJM', isHighImpactJournal('N Engl J Med'));
 check('isHighImpactJournal detects Diabetes Care', isHighImpactJournal('Diabetes Care'));
+check('isHighImpactJournal detects JACC full name', isHighImpactJournal('Journal of the American College of Cardiology'));
+check('isHighImpactJournal detects flagship BMJ', isHighImpactJournal('BMJ'));
+check('isHighImpactJournal excludes BMJ Open', !isHighImpactJournal('BMJ open'));
 check('isHighImpactJournal rejects random blog', !isHighImpactJournal('HealthTips Blog'));
 
 const mockEpmcPayload = {
@@ -518,6 +534,14 @@ const mockEpmcPayload = {
         abstractText: 'This is a preprint that must strictly be excluded by the verified-source guard.',
         doi: '10.1101/preprint.001',
         pubYear: '2025',
+      },
+      {
+        source: 'MED',
+        pmid: '42095171',
+        title: 'Emergency management of hyperkalemia in dogs and cats',
+        journalTitle: 'The Canadian veterinary journal',
+        pubYear: '2026',
+        abstractText: 'A veterinary review of hyperkalemia in dogs and cats that must be excluded for human clinical consults.',
       },
       {
         source: 'MED',
@@ -541,13 +565,23 @@ const mockEpmcPayload = {
   },
 };
 const parsedEpmc = parseEuropePmcResults(mockEpmcPayload);
-eq('parseEuropePmcResults excludes preprints and unverified items', parsedEpmc.length, 1);
+eq('parseEuropePmcResults excludes preprints, veterinary, and unverified items', parsedEpmc.length, 1);
 eq('parseEuropePmcResults keeps verified PMID', parsedEpmc[0]?.pmid, '38907161');
 eq('parseEuropePmcResults assigns Clinical Guideline badge', parsedEpmc[0]?.evidenceBadge, 'Clinical Guideline');
 check('parseEuropePmcResults flags high impact journal', parsedEpmc[0]?.isHighImpactJournal === true);
+eq('parseEuropePmcResults drops off-topic papers when rankingTerms supplied', parseEuropePmcResults(mockEpmcPayload, ['gout', 'allopurinol']).length, 0);
+
+const mockPubMedXml = `<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>39052901</PMID><Article><Journal><Title>Diabetes care</Title><JournalIssue><PubDate><Year>2024</Year></PubDate></JournalIssue></Journal><ArticleTitle>Hyperglycemic Crises in Adults With Diabetes</ArticleTitle><Abstract><AbstractText Label="CONCLUSIONS">Fluid resuscitation precedes low-dose insulin infusion in HHS.</AbstractText></Abstract><AuthorList><Author><LastName>Umpierrez</LastName><Initials>GE</Initials></Author></AuthorList><PublicationTypeList><PublicationType>Practice Guideline</PublicationType></PublicationTypeList></Article></MedlineCitation><PubmedData><ArticleIdList><ArticleId IdType="doi">10.2337/dci24-0032</ArticleId></ArticleIdList></PubmedData></PubmedArticle></PubmedArticleSet>`;
+const parsedXml = parsePubMedXml(mockPubMedXml, ['hyperglycemic', 'insulin']);
+eq('parsePubMedXml extracts verified abstract article', parsedXml.length, 1);
+eq('parsePubMedXml pmid', parsedXml[0]?.pmid, '39052901');
+eq('parsePubMedXml doi', parsedXml[0]?.doi, '10.2337/dci24-0032');
+check('parsePubMedXml captures abstract text', parsedXml[0]?.abstractExcerpt.includes('Fluid resuscitation') === true);
 
 const localHits = searchLocalCaseBank('management of acute pulmonary embolism', SEED_ALL_CASES);
-check('searchLocalCaseBank finds verified PE case offline', localHits.length >= 1 && localHits[0]?.sourceType === 'guideline_bank');
+check('searchLocalCaseBank finds verified PE case offline', localHits.length >= 1 && localHits[0]?.id === 'CASE:pe-massive');
+eq('searchLocalCaseBank zero false positives for unrelated gout query', searchLocalCaseBank('Treatment of acute gout flare in CKD stage 4', SEED_ALL_CASES).length, 0);
+eq('searchLocalCaseBank zero false positives for unimported HHS in seed bank', searchLocalCaseBank('2024 ADA/EASD criteria and fluid management for HHS', SEED_ALL_CASES).length, 0);
 
 eq('sanitizeCitations strips out-of-range hallucinated refs', sanitizeCitations('Give heparin [1] and magic [9] or [2, 8].', 2), 'Give heparin [1] and magic  or [2].');
 check('extractCitedIndices extracts valid sorted refs', JSON.stringify(extractCitedIndices('See [2] and [1, 2] and [99].', 2)) === '[1,2]');
