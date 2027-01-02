@@ -104,10 +104,10 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Model Dropdown Picker in Pulse Consult**: Choose AI models (Google Gemini, Groq, OpenAI, OpenRouter, Custom) from an inline searchable dropdown with curated presets and one-tap **Fetch live models** directly from your provider API key — no more typing model IDs manually
-            - **Smarter Defaults & Provider Switching**: Automatically resets the selected model when switching providers, defaults Gemini to `gemini-flash-latest`, and adds clear HTTP 404 guidance if a model is retired
-            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline with the Interpret-First dark lightbox viewer (**1× / 2× / 3× zoom & pan** + **Reveal Official Report** toggle)
-            - **Pulse Consult & GitHub Sync**: Verified PubMed/Europe PMC citations with one-tap Gemini API key paste, plus on-demand **In-App Updates & GitHub Case Sync**
+            - **Zero Answer-Clueing Across All 29 Cases**: Every clinical decision, investigation order, diagnosis option, and comorbidity now reads like a clean EMR order or clinical entity (no more embedded cutoffs like *"only if SpO₂ < 90%"* or *"if SBP > 90"*, no `detail`/`sublabel` leaks during quizzes). You decide using the patient's actual vitals, labs, and imaging, and get full guideline thresholds & rationales in the Step 5 Review
+            - **Separate Oxygen & Monitoring Decision in Anterior STEMI**: Supplemental oxygen (`unnecessary` at SpO₂ 94%) is now its own realistic clinical choice alongside IV access & continuous cardiac monitoring (`essential`)
+            - **Pulse Consult Model Dropdown Picker**: Curated presets + one-tap **Fetch live models** from your provider API key
+            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline with the Interpret-First dark lightbox viewer
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads

@@ -136,46 +136,41 @@
     }
   ],
   "differentials": [
-    { "id": "hhs", "label": "Hyperosmolar Hyperglycaemic State (HHS)", "sublabel": "Glucose ≥ 600 mg/dL, effective osmolality > 300 mOsm/kg, pH ≥ 7.30, minimal ketones" },
-    { "id": "dka", "label": "Diabetic Ketoacidosis (DKA)", "sublabel": "High-anion-gap metabolic acidosis (pH < 7.30) and β-hydroxybutyrate ≥ 3.0 mmol/L" },
-    { "id": "septic-encephalopathy", "label": "Septic Shock with Encephalopathy", "sublabel": "Hypotension and delirium driven by occult infection" },
-    { "id": "acute-stroke", "label": "Acute Ischaemic Stroke", "sublabel": "Cerebrovascular event with reactive stress hyperglycaemia" },
-    { "id": "diabetes-insipidus", "label": "Arginine Vasopressin Deficiency (Central DI)", "sublabel": "Polyuria and hypernatraemia without severe hyperglycaemia" }
+    { "id": "hhs", "label": "Hyperosmolar Hyperglycaemic State (HHS)" },
+    { "id": "dka", "label": "Diabetic Ketoacidosis (DKA)" },
+    { "id": "septic-encephalopathy", "label": "Septic Shock with Encephalopathy" },
+    { "id": "acute-stroke", "label": "Acute Ischaemic Stroke" },
+    { "id": "diabetes-insipidus", "label": "Arginine Vasopressin Deficiency (Central DI)" }
   ],
   "correctDiagnosisId": "hhs",
   "comorbidities": [
     {
       "id": "hhs-comorb-hypok",
-      "label": "Severe Hypokalaemia (K⁺ 3.2 mmol/L)",
-      "detail": "Worsened by osmotic diuresis and continued hydrochlorothiazide",
+      "label": "Severe Hypokalaemia",
       "correct": true,
-      "rationale": "Per the 2024 ADA/EASD Consensus Report, IV insulin must be held when serum K⁺ is < 3.5 mmol/L until potassium is actively replaced to prevent fatal arrhythmias."
+      "rationale": "K⁺ is 3.2 mmol/L, worsened by osmotic diuresis and continued hydrochlorothiazide. Per the 2024 ADA/EASD Consensus Report, IV insulin must be held when serum K⁺ is < 3.5 mmol/L until potassium is actively replaced."
     },
     {
       "id": "hhs-comorb-aki",
       "label": "Prerenal Acute Kidney Injury",
-      "detail": "Cr 2.6 mg/dL (baseline 1.0) and BUN 64 mg/dL from profound hypovolaemia",
       "correct": true,
-      "rationale": "Typical total-body fluid deficits in HHS reach 100–200 mL/kg (often 8–10 L), causing marked prerenal azotaemia that improves with staged crystalloid resuscitation."
+      "rationale": "Cr 2.6 mg/dL (baseline 1.0) and BUN 64 mg/dL from profound hypovolaemia. Typical fluid deficits in HHS reach 100–200 mL/kg (often 8–10 L), improving with staged crystalloid resuscitation."
     },
     {
       "id": "hhs-comorb-hyperna",
       "label": "Severe Hypernatraemic Free-Water Deficit",
-      "detail": "Corrected Na⁺ 156 mmol/L despite measured Na⁺ 144 mmol/L",
       "correct": true,
-      "rationale": "Measured sodium appears near-normal because severe hyperglycaemia draws water out of cells; once intravascular volume is restored, switching to 0.45% NaCl safely addresses the free-water deficit."
+      "rationale": "Corrected Na⁺ is 156 mmol/L despite measured Na⁺ 144 mmol/L because severe hyperglycaemia draws water out of cells; switch to 0.45% NaCl once haemodynamically stable."
     },
     {
       "id": "hhs-comorb-ketoacidosis",
       "label": "Severe High-Anion-Gap Ketoacidosis",
-      "detail": "Requires high-dose insulin protocol for ketonaemia clearance",
       "correct": false,
       "rationale": "Venous pH 7.35, HCO₃⁻ 21 mmol/L, and β-hydroxybutyrate 0.8 mmol/L clearly exclude ketoacidosis; residual endogenous insulin prevents lipolysis and ketogenesis in isolated HHS."
     },
     {
       "id": "hhs-comorb-meningitis",
       "label": "Acute Bacterial Meningitis",
-      "detail": "Needs immediate empiric ceftriaxone and dexamethasone",
       "correct": false,
       "rationale": "The neck is supple without meningism, headache, or high fever, and the encephalopathy tracks directly with an effective serum osmolality of 336 mOsm/kg."
     }
@@ -183,57 +178,49 @@
   "management": [
     {
       "id": "hhs-mgmt-fluids",
-      "label": "Isotonic Crystalloid Resuscitation First, Then 0.45% NaCl",
-      "detail": "0.9% NaCl or balanced crystalloid 500–1000 mL/h until BP stabilises, then 0.45% NaCl for corrected Na⁺ 156 mmol/L",
+      "label": "Isotonic IV Crystalloid (500–1000 mL/h), then 0.45% NaCl",
       "value": "essential",
-      "rationale": "Fluid replacement is the cornerstone of HHS therapy—it restores intravascular perfusion, improves renal glycosuria, and lowers glucose even before insulin is started. Switching to 0.45% NaCl once haemodynamically stable addresses the free-water deficit."
+      "rationale": "Fluid replacement is the cornerstone of HHS therapy — 0.9% NaCl or balanced crystalloid until BP stabilises, then switch to 0.45% NaCl for corrected Na⁺ 156 mmol/L."
     },
     {
       "id": "hhs-mgmt-kcl",
-      "label": "Immediate IV Potassium Replacement Before Insulin",
-      "detail": "Infuse IV KCl (target K⁺ 4.0–5.0 mmol/L) and hold insulin until K⁺ ≥ 3.5 mmol/L",
+      "label": "IV Potassium Chloride Replacement (prior to insulin)",
       "value": "essential",
-      "rationale": "ADA/EASD 2024 mandates holding insulin whenever K⁺ < 3.5 mmol/L because insulin drives K⁺ rapidly intracellularly and can trigger ventricular fibrillation or respiratory paralysis."
+      "rationale": "ADA/EASD 2024 mandates holding insulin whenever K⁺ < 3.5 mmol/L (here 3.2 mmol/L) and infusing IV KCl (target 4.0–5.0 mmol/L) to prevent ventricular fibrillation or respiratory paralysis."
     },
     {
       "id": "hhs-mgmt-insulin",
-      "label": "Low-Dose IV Regular Insulin (0.05 units/kg/h, No Bolus) Once K⁺ ≥ 3.5",
-      "detail": "Add 5% dextrose to IV fluids once glucose reaches 250 mg/dL; target gradual osmolality fall ≤ 3–8 mOsm/kg/h",
+      "label": "Low-Dose IV Regular Insulin (0.05 units/kg/h, no bolus)",
       "value": "essential",
-      "rationale": "In isolated HHS, fluid resuscitation alone lowers glucose substantially; ADA/EASD 2024 recommends a gentler 0.05 units/kg/h continuous infusion without an initial bolus once fluids are underway and K⁺ ≥ 3.5 mmol/L."
+      "rationale": "Start only after fluids are underway and K⁺ ≥ 3.5 mmol/L (ADA/EASD 2024). Add 5% dextrose at glucose 250 mg/dL and target gradual osmolality fall ≤ 3–8 mOsm/kg/h."
     },
     {
       "id": "hhs-mgmt-vte",
-      "label": "Prophylactic Low-Molecular-Weight Heparin (VTE Prophylaxis)",
-      "detail": "Adjust dose for renal function (or use UFH) unless bleeding is present",
+      "label": "Prophylactic Low-Molecular-Weight Heparin",
       "value": "helpful",
-      "rationale": "Severe hyperosmolality and haemoconcentration create a strongly prothrombotic state in HHS, making pharmacologic VTE prophylaxis an important adjunct."
+      "rationale": "Severe hyperosmolality and haemoconcentration create a strongly prothrombotic state in HHS; adjust dose for renal function (or use UFH) unless bleeding is present."
     },
     {
       "id": "hhs-mgmt-monitor",
-      "label": "Hourly Glucose, 2–4 Hourly BMP/Osmolality & Hold Hydrochlorothiazide/Metformin",
-      "detail": "Track effective osmolality resolution (≤ 300 mOsm/kg) and neurological status closely",
+      "label": "Hourly Glucose, q2–4h BMP/Osmolality & Hold Hydrochlorothiazide/Metformin",
       "value": "helpful",
-      "rationale": "Frequent electrolyte and osmolality checks prevent over-rapid osmotic shifts and confirm HHS resolution before transitioning to subcutaneous insulin with a 1–2 hour overlap."
+      "rationale": "Tracks effective osmolality resolution (≤ 300 mOsm/kg), prevents over-rapid osmotic shifts, and guides transition to subcutaneous insulin with a 1–2 h overlap."
     },
     {
       "id": "hhs-mgmt-abx",
-      "label": "Immediate Empiric Vancomycin & Piperacillin-Tazobactam",
-      "detail": "Broad-spectrum septic shock antibiotic regimen",
+      "label": "Empiric IV Vancomycin & Piperacillin-Tazobactam",
       "value": "unnecessary",
-      "rationale": "With clear lungs, negative urinalysis, benign abdomen, and a clear viral gastroenteritis + thiazide trigger, reflex broad-spectrum antibiotics add nephrotoxicity risk (especially vancomycin + piperacillin-tazobactam) without an identified bacterial source."
+      "rationale": "With clear lungs, negative urinalysis, benign abdomen, and a viral gastroenteritis + thiazide trigger, reflex broad-spectrum antibiotics add nephrotoxicity risk without an identified bacterial source."
     },
     {
       "id": "hhs-mgmt-insulin-bolus",
-      "label": "Immediate High-Dose IV Insulin Bolus (0.15 units/kg) Before K⁺ Repletion",
-      "detail": "Push IV regular insulin immediately to bring glucose below 300 mg/dL quickly",
+      "label": "IV Regular Insulin Bolus (0.15 units/kg)",
       "value": "harmful",
-      "rationale": "Giving a high-dose insulin bolus while K⁺ is 3.2 mmol/L risks lethal hypokalaemic arrhythmia, abrupt intracellular fluid shift with worsening shock, and osmotic cerebral oedema."
+      "rationale": "Giving a high-dose insulin bolus immediately while K⁺ is 3.2 mmol/L risks lethal hypokalaemic arrhythmia, abrupt intracellular fluid shift with worsening shock, and osmotic cerebral oedema."
     },
     {
       "id": "hhs-mgmt-d5w",
-      "label": "Rapid 5% Dextrose in Water (D5W) Boluses as Initial Resuscitation",
-      "detail": "Administer 2 L D5W wide open to lower serum sodium rapidly",
+      "label": "2 L IV 5% Dextrose in Water (D5W) bolus",
       "value": "harmful",
       "rationale": "Hypotonic dextrose water fails to expand intravascular volume in a hypotensive patient, adds unnecessary glucose load, and causes dangerous rapid drops in serum osmolality."
     }

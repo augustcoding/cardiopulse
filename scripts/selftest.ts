@@ -880,6 +880,80 @@ badImgJsUrl.id = 'img-bad-url';
 };
 check('validator rejects non-http image url', !validateCases([badImgJsUrl], ids).ok);
 
+// ============================================================ anti-clueing pedagogy checks (all 29 cases)
+const antiClueFeedDir = path.resolve(process.cwd(), 'cases-feed');
+const feedCases: ClinicalCase[] = [];
+for (const entry of fs.readdirSync(antiClueFeedDir)) {
+  if (!entry.endsWith('.json')) continue;
+  const parsed = JSON.parse(fs.readFileSync(path.join(antiClueFeedDir, entry), 'utf8')) as unknown;
+  const validated = validateCases(parsed, ids);
+  check(`cases-feed/${entry} validates cleanly`, validated.ok, validated.ok ? '' : validated.errors.slice(0, 3).join(' | '));
+  if (validated.ok) feedCases.push(...validated.cases);
+}
+
+const ALL_CASES_FOR_AUDIT: readonly ClinicalCase[] = [...SEED_ALL_CASES, EXAMPLE_CUSTOM_CASE, ...feedCases];
+eq('anti-clueing audit covers all 29 cases', ALL_CASES_FOR_AUDIT.length, 29);
+
+const MGMT_CLUE_PATTERNS: readonly RegExp[] = [
+  /\bonly if\b/i,
+  /\bif (sbp|bp|map|spo|o2|k\+|potassium|glucose|hr|unable|shock|loculations|mrsa|nsaid|recurrent|bleeding)\b/i,
+  /\bonce (k|glucose|bp|sbp|stable|stabilised|controlled|mild|counts)\b/i,
+  /\bwhen (glucose|k|bp|sbp|spo)\b/i,
+  /\bdespite\b/i,
+  /\bbecause\b/i,
+  /\bfor presumed\b/i,
+  /\bnever (delay|as a reason)\b/i,
+  /\bdo not delay\b/i,
+  /\bwithout delaying\b/i,
+  /\bbefore calling\b/i,
+  /\btargeting spo/i,
+  /\btarget spo/i,
+  /\btarget map\b/i,
+  /\bafter confirming\b/i,
+  /\b(FIRST|ONLY|IMMEDIATELY|SAME)\b/,
+  /\brenal function is normal\b/i,
+  /\bno active bleeding\b/i,
+  /\b(rest the pancreas|stop the shaking|catch her breath|prevent fluid overload|renal protection)\b/i,
+  /\b(aggressively|gently)\b/i,
+];
+
+const COMORB_VALUE_LEAK_RE =
+  /(BP \d|SBP \d|SpO₂ \d|pH \d|Cr \d|K⁺? \d|Na \d|HbA1c|glucose \d|creatinine \d|lactate \d|score \d|ALT \d|INR \d|8 mm|LVEF ~?\d)/i;
+
+const INV_CLUE_RE =
+  /(only if|do not delay|without delaying|before calling|despite |to decide whether|to rule out|to confirm the|in addition to|door-to-|<\s*\d+\s*min|after stabilisation|after seizures|while the patient is|for outpatient|delay steroids|before ct aortogram|before antibiotics|before iv|before ercp|before lumbar puncture|before thrombolysis|non-haemolysed|to evaluate the loose stools|focus on rv|once briefly stabilised)/i;
+
+const DIFF_CLUE_RE = /(Burch–Wartofsky|mild, no cholangitis|medication non-adherence)/i;
+
+for (const c of ALL_CASES_FOR_AUDIT) {
+  for (const m of c.management) {
+    check(`${c.id}/${m.id}: no management detail leak`, !m.detail || m.detail.trim().length === 0, m.detail);
+    for (const re of MGMT_CLUE_PATTERNS) {
+      check(`${c.id}/${m.id}: no management clue ${re}`, !re.test(m.label), m.label);
+    }
+  }
+  for (const cm of c.comorbidities) {
+    check(`${c.id}/${cm.id}: no comorbidity detail leak`, !cm.detail || cm.detail.trim().length === 0, cm.detail);
+    check(`${c.id}/${cm.id}: no comorbidity value leak`, !COMORB_VALUE_LEAK_RE.test(cm.label), cm.label);
+  }
+  for (const inv of c.investigations) {
+    check(`${c.id}/${inv.id}: no investigation clue`, !INV_CLUE_RE.test(inv.name), inv.name);
+  }
+  for (const diff of c.differentials) {
+    check(`${c.id}/${diff.id}: no differential sublabel leak`, !diff.sublabel || diff.sublabel.trim().length === 0, diff.sublabel);
+    check(`${c.id}/${diff.id}: no differential label clue`, !DIFF_CLUE_RE.test(diff.label), diff.label);
+  }
+}
+
+// Specific STEMI regression checks requested by user
+const stemiMonitor = stemi.management.find((m) => m.id === 'stemi-monitor');
+const stemiO2 = stemi.management.find((m) => m.id === 'stemi-o2');
+const stemiNtg = stemi.management.find((m) => m.id === 'stemi-ntg');
+eq('stemi-anterior stemi-monitor is essential', stemiMonitor?.value, 'essential');
+check('stemi-anterior stemi-monitor does not bundle oxygen', !(stemiMonitor?.label.toLowerCase().includes('oxygen') ?? true));
+eq('stemi-anterior stemi-o2 is unnecessary', stemiO2?.value, 'unnecessary');
+check('stemi-anterior stemi-ntg omits SBP/90 hint', !(stemiNtg?.label.includes('SBP') ?? true) && !(stemiNtg?.label.includes('90') ?? true));
+
 void runAsyncConsultTests().then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) throw new Error('Self-test failed');

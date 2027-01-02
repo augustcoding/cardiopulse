@@ -25,7 +25,7 @@ import { haptics } from '@/utils/haptics';
 function getCurrentAppVersion(): string {
   const fromConfig = Constants.expoConfig?.version;
   if (typeof fromConfig === 'string' && fromConfig.trim().length > 0) return fromConfig.trim();
-  return '1.3.1';
+  return '1.3.2';
 }
 
 /**

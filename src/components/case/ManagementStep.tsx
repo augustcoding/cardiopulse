@@ -89,11 +89,6 @@ export function ManagementStep({ caseData, selectedIds, onToggle, onOpenChart }:
                 <AppText variant="bodyStrong" color={selected ? colors.primarySoftText : colors.text}>
                   {m.label}
                 </AppText>
-                {m.detail ? (
-                  <AppText variant="small" color={selected ? colors.primarySoftText : colors.textSecondary} style={{ marginTop: 2, opacity: selected ? 0.9 : 1 }}>
-                    {m.detail}
-                  </AppText>
-                ) : null}
               </View>
             </Pressable>
           );

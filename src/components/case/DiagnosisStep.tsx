@@ -82,11 +82,6 @@ export function DiagnosisStep({
                 <AppText variant="bodyStrong" color={selected ? colors.primarySoftText : colors.text}>
                   {d.label}
                 </AppText>
-                {d.sublabel ? (
-                  <AppText variant="small" color={selected ? colors.primarySoftText : colors.textSecondary} style={{ marginTop: 2, opacity: selected ? 0.9 : 1 }}>
-                    {d.sublabel}
-                  </AppText>
-                ) : null}
               </View>
             </Pressable>
           );
@@ -132,11 +127,6 @@ export function DiagnosisStep({
                     <AppText variant="bodyStrong" color={selected ? colors.accentText : colors.text}>
                       {c.label}
                     </AppText>
-                    {c.detail ? (
-                      <AppText variant="small" color={selected ? colors.accentText : colors.textSecondary} style={{ marginTop: 2, opacity: selected ? 0.9 : 1 }}>
-                        {c.detail}
-                      </AppText>
-                    ) : null}
                   </View>
                 </Pressable>
               );

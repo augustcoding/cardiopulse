@@ -6,8 +6,9 @@ Drop any valid CardioPulse `.json` case file into this folder on GitHub (either 
 
 1. Create a new `.json` file inside `cases-feed/` (for example `cases-feed/acute-pericarditis.json`) directly in GitHub's web editor or by pushing from your computer.
 2. Make sure its `"id"` is unique (letters, digits, hyphens, or underscores) and matches the schema in [`SPEC.md`](../SPEC.md) (or copy one of the existing files in this folder as a template).
-3. Push to `main`. GitHub Actions automatically runs `npm run test:engines`, which validates every `.json` file in `cases-feed/` against the exact same strict validator used inside the app.
-4. On your phone, open **CardioPulse → Profile → Check Updates & New Cases** and tap **Import New Cases**.
+3. **Anti-clueing rule**: write every `investigations[].name`, `differentials[].label`, `comorbidities[].label`, and `management[].label` as a clean, neutral EMR-style order or diagnosis without embedded thresholds (`only if SpO₂ < 90%`, `if SBP > 90`), hints, or `detail`/`sublabel` leaks. Put all cutoffs, contraindications, and clinical reasoning in `rationale`.
+4. Push to `main`. GitHub Actions automatically runs `npm run test:engines`, which validates every `.json` file in `cases-feed/` against the exact same strict validator used inside the app.
+5. On your phone, open **CardioPulse → Profile → Check Updates & New Cases** and tap **Import New Cases**.
 
 ## Included peer-reviewed starter feed cases
 
