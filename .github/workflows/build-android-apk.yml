@@ -104,10 +104,10 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline across all 8 specialties (anterior STEMI ECG, right pleural effusion CXR, lobar pneumonia CXR, pulmonary oedema CXR, Stanford Type A aortic dissection CT, saddle PE CTPA, hyperkalaemia & AFib ECGs, VSD colour Doppler echo, oesophageal varices endoscopy, gallstones/CBD/appendicitis ultrasounds, hydronephrosis & stroke CTs, soft-tissue gas X-ray)
-            - **Interpret-First Dark Lightbox Viewer**: ordering any imaging or ECG test displays the film first in a dark radiology frame with fullscreen **1× / 2× / 3× zoom & pan**, hiding the official written report behind a **Reveal Official Report** toggle so you practice interpreting studies yourself first
-            - **Remote Image Support for `cases-feed/`**: GitHub-synced cases can attach verified HTTPS image URLs directly inside their `.json` file
-            - **Pulse Consult** (`Consult` tab) with verified PubMed/Europe PMC citations and one-tap Gemini API key paste, plus **In-App Updates & GitHub Case Sync**
+            - **Model Dropdown Picker in Pulse Consult**: Choose AI models (Google Gemini, Groq, OpenAI, OpenRouter, Custom) from an inline searchable dropdown with curated presets and one-tap **Fetch live models** directly from your provider API key — no more typing model IDs manually
+            - **Smarter Defaults & Provider Switching**: Automatically resets the selected model when switching providers, defaults Gemini to `gemini-flash-latest`, and adds clear HTTP 404 guidance if a model is retired
+            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline with the Interpret-First dark lightbox viewer (**1× / 2× / 3× zoom & pan** + **Reveal Official Report** toggle)
+            - **Pulse Consult & GitHub Sync**: Verified PubMed/Europe PMC citations with one-tap Gemini API key paste, plus on-demand **In-App Updates & GitHub Case Sync**
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads

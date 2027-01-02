@@ -28,7 +28,16 @@ import {
   sanitizeCitations,
   searchLocalCaseBank,
 } from '../src/engine/medicalEvidence';
-import { askMedicalAssistant, DEFAULT_AI_CHAT_SETTINGS, resolveModelName } from '../src/engine/medicalChat';
+import {
+  AI_PROVIDERS,
+  askMedicalAssistant,
+  DEFAULT_AI_CHAT_SETTINGS,
+  deriveModelsEndpointUrl,
+  fetchProviderModels,
+  parseGeminiModelsResponse,
+  parseOpenAiModelsResponse,
+  resolveModelName,
+} from '../src/engine/medicalChat';
 import { buildCaseResult, computeRewards, evaluateCase } from '../src/engine/scoring';
 import { EMPTY_STREAK, reconcileStreak, recordStreakActivity } from '../src/engine/streaks';
 import { getRankProgress, rankFor, RANKS } from '../src/engine/ranks';
@@ -587,7 +596,120 @@ eq('searchLocalCaseBank zero false positives for unimported HHS in seed bank', s
 eq('sanitizeCitations strips out-of-range hallucinated refs', sanitizeCitations('Give heparin [1] and magic [9] or [2, 8].', 2), 'Give heparin [1] and magic  or [2].');
 check('extractCitedIndices extracts valid sorted refs', JSON.stringify(extractCitedIndices('See [2] and [1, 2] and [99].', 2)) === '[1,2]');
 check('buildVerifiedEvidenceAnswer refuses on 0 sources', buildVerifiedEvidenceAnswer('unknown', []).includes('Insufficient Verified Evidence'));
-eq('resolveModelName defaults gemini', resolveModelName({ ...DEFAULT_AI_CHAT_SETTINGS, provider: 'gemini' }), 'gemini-2.5-flash');
+eq('resolveModelName defaults gemini', resolveModelName({ ...DEFAULT_AI_CHAT_SETTINGS, provider: 'gemini' }), 'gemini-flash-latest');
+
+// Provider model preset integrity
+for (const p of AI_PROVIDERS) {
+  if (p.id === 'evidence_only') {
+    eq('evidence_only has empty model presets', p.models.length, 0);
+    continue;
+  }
+  check(`${p.id} has non-empty model presets`, p.models.length > 0);
+  const presetIds = new Set(p.models.map((m) => m.id));
+  eq(`${p.id} model preset IDs are unique`, presetIds.size, p.models.length);
+  check(`${p.id} presets all have non-empty labels`, p.models.every((m) => m.label.trim().length > 0));
+  check(`${p.id} presets include defaultModel ${p.defaultModel}`, presetIds.has(p.defaultModel));
+}
+
+// Endpoint URL derivation
+eq('deriveModelsEndpointUrl evidence_only is null', deriveModelsEndpointUrl('evidence_only'), null);
+eq(
+  'deriveModelsEndpointUrl gemini',
+  deriveModelsEndpointUrl('gemini'),
+  'https://generativelanguage.googleapis.com/v1beta/models',
+);
+eq('deriveModelsEndpointUrl groq', deriveModelsEndpointUrl('groq'), 'https://api.groq.com/openai/v1/models');
+eq('deriveModelsEndpointUrl openai', deriveModelsEndpointUrl('openai'), 'https://api.openai.com/v1/models');
+eq(
+  'deriveModelsEndpointUrl openrouter',
+  deriveModelsEndpointUrl('openrouter'),
+  'https://openrouter.ai/api/v1/models',
+);
+eq(
+  'deriveModelsEndpointUrl custom chat/completions',
+  deriveModelsEndpointUrl('custom', 'https://my-proxy.example.com/v1/chat/completions'),
+  'https://my-proxy.example.com/v1/models',
+);
+eq(
+  'deriveModelsEndpointUrl custom base url',
+  deriveModelsEndpointUrl('custom', 'https://my-proxy.example.com/v1/'),
+  'https://my-proxy.example.com/v1/models',
+);
+eq('deriveModelsEndpointUrl custom invalid', deriveModelsEndpointUrl('custom', 'not-a-url'), null);
+
+// Gemini models parser filtering & ranking
+const mockGeminiModelsPayload = {
+  models: [
+    {
+      name: 'models/text-embedding-004',
+      displayName: 'Text Embedding 004',
+      supportedGenerationMethods: ['embedContent'],
+    },
+    {
+      name: 'models/imagen-3.0-generate-002',
+      displayName: 'Imagen 3',
+      supportedGenerationMethods: ['generateContent'],
+    },
+    {
+      name: 'models/gemini-live-2.5-flash',
+      displayName: 'Gemini Live',
+      supportedGenerationMethods: ['generateContent'],
+    },
+    {
+      name: 'models/gemini-2.5-flash',
+      displayName: 'Gemini 2.5 Flash',
+      description: 'Previous gen Flash model',
+      supportedGenerationMethods: ['generateContent', 'countTokens'],
+    },
+    {
+      name: 'models/gemini-3.8-flash',
+      displayName: 'Gemini 3.8 Flash',
+      description: 'Flagship 3.x Flash model',
+      supportedGenerationMethods: ['generateContent'],
+    },
+    {
+      name: 'models/gemini-flash-latest',
+      displayName: 'Gemini Flash Latest',
+      description: 'Auto-updating Flash alias',
+      supportedGenerationMethods: ['generateContent'],
+    },
+  ],
+};
+const parsedGeminiModels = parseGeminiModelsResponse(mockGeminiModelsPayload);
+eq('parseGeminiModelsResponse keeps 3 chat models', parsedGeminiModels.length, 3);
+eq('parseGeminiModelsResponse ranks gemini-flash-latest first', parsedGeminiModels[0]?.id, 'gemini-flash-latest');
+eq('parseGeminiModelsResponse ranks gemini-3.8-flash before 2.5', parsedGeminiModels[1]?.id, 'gemini-3.8-flash');
+eq('parseGeminiModelsResponse strips models/ prefix', parsedGeminiModels[2]?.id, 'gemini-2.5-flash');
+
+// OpenAI-compatible models parser filtering
+const parsedGroqModels = parseOpenAiModelsResponse(
+  {
+    data: [
+      { id: 'whisper-large-v3' },
+      { id: 'meta-llama/llama-guard-4-12b' },
+      { id: 'llama-3.1-8b-instant' },
+      { id: 'openai/gpt-oss-120b' },
+    ],
+  },
+  'groq',
+);
+eq('parseOpenAiModelsResponse groq filters audio/guard', parsedGroqModels.length, 2);
+eq('parseOpenAiModelsResponse groq puts recommended preset first', parsedGroqModels[0]?.id, 'openai/gpt-oss-120b');
+
+const parsedOpenAiModels = parseOpenAiModelsResponse(
+  {
+    data: [
+      { id: 'dall-e-3' },
+      { id: 'text-embedding-3-small' },
+      { id: 'gpt-4o-realtime-preview' },
+      { id: 'gpt-4o-mini' },
+      { id: 'gpt-4.1-mini' },
+    ],
+  },
+  'openai',
+);
+eq('parseOpenAiModelsResponse openai keeps only chat models', parsedOpenAiModels.length, 2);
+eq('parseOpenAiModelsResponse openai puts gpt-4o-mini first', parsedOpenAiModels[0]?.id, 'gpt-4o-mini');
 
 async function runAsyncConsultTests(): Promise<void> {
   const mockJsonResponse = (body: unknown, status = 200): Response =>
@@ -643,6 +765,52 @@ async function runAsyncConsultTests(): Promise<void> {
   });
   eq('Zero-evidence guard triggers no_evidence mode', refusalMsg.mode, 'no_evidence');
   eq('Zero-evidence guard attaches 0 sources', refusalMsg.sources?.length ?? 0, 0);
+
+  // 4. Live model fetching (Gemini success, missing key, HTTP 401, Groq success)
+  const geminiFetchOk = await fetchProviderModels({
+    provider: 'gemini',
+    apiKey: 'AIzaTestKey123',
+    fetcher: async (url) => {
+      check('Gemini fetch includes key query param', url.includes('key=AIzaTestKey123'));
+      return mockJsonResponse(mockGeminiModelsPayload);
+    },
+  });
+  check('Gemini live model fetch succeeds', geminiFetchOk.ok && geminiFetchOk.models.length === 3);
+
+  let calledWithoutKey = false;
+  const geminiMissingKey = await fetchProviderModels({
+    provider: 'gemini',
+    apiKey: '   ',
+    fetcher: async () => {
+      calledWithoutKey = true;
+      return mockJsonResponse(mockGeminiModelsPayload);
+    },
+  });
+  check('Missing Gemini key returns ok:false without network call', !geminiMissingKey.ok && !calledWithoutKey);
+
+  const geminiUnauthorized = await fetchProviderModels({
+    provider: 'gemini',
+    apiKey: 'bad-key',
+    fetcher: async () => mockJsonResponse({ error: { message: 'API key invalid' } }, 401),
+  });
+  check(
+    'HTTP 401 returns rejected-key error',
+    !geminiUnauthorized.ok && geminiUnauthorized.error.toLowerCase().includes('rejected'),
+  );
+
+  const groqFetchOk = await fetchProviderModels({
+    provider: 'groq',
+    apiKey: 'gsk_test_123',
+    fetcher: async () =>
+      mockJsonResponse({
+        data: [
+          { id: 'whisper-large-v3' },
+          { id: 'openai/gpt-oss-120b' },
+          { id: 'llama-3.1-8b-instant' },
+        ],
+      }),
+  });
+  check('Groq live model fetch succeeds & filters whisper', groqFetchOk.ok && groqFetchOk.models.length === 2);
 }
 
 // ============================================================ Clinical images integrity & validator

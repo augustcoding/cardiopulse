@@ -1,10 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import React, { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { AppText, Button, Chip, Sheet, TextField } from '@/components/ui';
-import { AI_PROVIDERS, getProviderMeta } from '@/engine/medicalChat';
+import { AppText, Button, Chip, Pill, Sheet, TextField } from '@/components/ui';
+import {
+  AI_PROVIDERS,
+  fetchProviderModels,
+  getProviderMeta,
+  type ProviderModelOption,
+} from '@/engine/medicalChat';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { AiChatSettings, AiProvider } from '@/types/chat';
@@ -29,17 +42,59 @@ export function AiSettingsSheet({
   onClose,
 }: AiSettingsSheetProps): React.JSX.Element {
   const { colors } = useTheme();
-  const [provider, setProvider] = useState<AiProvider>(initialProvider ?? settings.provider);
+  const startingProvider = initialProvider ?? settings.provider;
+  const [provider, setProvider] = useState<AiProvider>(startingProvider);
   const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [model, setModel] = useState(settings.model);
+  const [model, setModel] = useState(startingProvider === settings.provider ? settings.model : '');
   const [customEndpoint, setCustomEndpoint] = useState(settings.customEndpoint);
   // Visible by default when empty so Android long-press Paste works cleanly; toggleable anytime
   const [hideKey, setHideKey] = useState(settings.apiKey.trim().length > 0);
   const [pasteStatus, setPasteStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelFilter, setModelFilter] = useState('');
+  const [liveModelsByProvider, setLiveModelsByProvider] = useState<
+    Partial<Record<AiProvider, readonly ProviderModelOption[]>>
+  >({});
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [fetchModelsError, setFetchModelsError] = useState<string | null>(null);
+  const [customModelMode, setCustomModelMode] = useState(false);
+
   const activeMeta = getProviderMeta(provider);
   const orderedMetas = ORDERED_PROVIDERS.map((id) => AI_PROVIDERS.find((p) => p.id === id)!).filter(Boolean);
+
+  const liveModels = liveModelsByProvider[provider];
+  const hasLiveModels = Boolean(liveModels && liveModels.length > 0);
+  const availableModels: readonly ProviderModelOption[] = useMemo(
+    () => (liveModels && liveModels.length > 0 ? liveModels : activeMeta.models),
+    [liveModels, activeMeta.models],
+  );
+
+  const effectiveModelId = model.trim().length > 0 ? model.trim() : activeMeta.defaultModel;
+  const selectedOption = useMemo(
+    () =>
+      availableModels.find((m) => m.id === effectiveModelId) ??
+      activeMeta.models.find((m) => m.id === effectiveModelId),
+    [availableModels, activeMeta.models, effectiveModelId],
+  );
+
+  const filteredModels = useMemo(() => {
+    const q = modelFilter.trim().toLowerCase();
+    if (!q) return availableModels;
+    return availableModels.filter(
+      (m) =>
+        m.id.toLowerCase().includes(q) ||
+        m.label.toLowerCase().includes(q) ||
+        (m.description?.toLowerCase().includes(q) ?? false) ||
+        (m.badge?.toLowerCase().includes(q) ?? false),
+    );
+  }, [availableModels, modelFilter]);
+
+  const canFetchLive =
+    provider !== 'evidence_only' &&
+    (provider === 'openrouter' ||
+      (provider === 'custom' ? customEndpoint.trim().length > 0 : apiKey.trim().length > 0));
 
   const handlePasteKey = async (): Promise<void> => {
     try {
@@ -52,12 +107,44 @@ export function AiSettingsSheet({
       setApiKey(clip);
       setHideKey(false);
       setError(null);
+      setFetchModelsError(null);
       setPasteStatus('Pasted from clipboard!');
       haptics.success();
       setTimeout(() => setPasteStatus(null), 2200);
     } catch {
       setError('Could not read clipboard. Long-press inside the API key box to paste manually.');
       haptics.error();
+    }
+  };
+
+  const handleFetchLiveModels = async (): Promise<void> => {
+    if (fetchingModels || provider === 'evidence_only') return;
+    haptics.tap();
+    setFetchingModels(true);
+    setFetchModelsError(null);
+    const targetProvider = provider;
+
+    try {
+      const res = await fetchProviderModels({
+        provider: targetProvider,
+        apiKey,
+        customEndpoint,
+      });
+      if (res.ok) {
+        setLiveModelsByProvider((prev) => ({
+          ...prev,
+          [targetProvider]: res.models,
+        }));
+        setModelFilter('');
+        setModelMenuOpen(true);
+        haptics.success();
+      } else {
+        setFetchModelsError(res.error);
+        setModelMenuOpen(true);
+        haptics.error();
+      }
+    } finally {
+      setFetchingModels(false);
     }
   };
 
@@ -109,6 +196,11 @@ export function AiSettingsSheet({
                 icon={p.id === 'evidence_only' ? 'shield-checkmark-outline' : 'sparkles-outline'}
                 onPress={() => {
                   setProvider(p.id);
+                  setModel(p.id === settings.provider ? settings.model : '');
+                  setModelMenuOpen(false);
+                  setModelFilter('');
+                  setCustomModelMode(false);
+                  setFetchModelsError(null);
                   setError(null);
                   setPasteStatus(null);
                 }}
@@ -120,7 +212,7 @@ export function AiSettingsSheet({
           </AppText>
         </View>
 
-        {/* Direct API Key Entry with One-Tap Paste Button */}
+        {/* Direct API Key Entry with One-Tap Paste Button + Model Dropdown */}
         {provider !== 'evidence_only' ? (
           <View style={[styles.keyCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
             {provider === 'custom' ? (
@@ -130,6 +222,7 @@ export function AiSettingsSheet({
                 onChangeText={(v) => {
                   setCustomEndpoint(v);
                   setError(null);
+                  setFetchModelsError(null);
                 }}
                 placeholder="https://your-worker.workers.dev/v1/chat/completions"
                 autoCapitalize="none"
@@ -138,7 +231,7 @@ export function AiSettingsSheet({
             ) : null}
 
             <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <View style={styles.fieldLabelRow}>
                 <AppText variant="label" color={colors.textSecondary}>
                   {provider === 'gemini'
                     ? 'Gemini API Key'
@@ -166,6 +259,7 @@ export function AiSettingsSheet({
                 onChangeText={(v) => {
                   setApiKey(v);
                   setError(null);
+                  setFetchModelsError(null);
                   setPasteStatus(null);
                 }}
                 placeholder={provider === 'gemini' ? 'Paste AIza... key here' : 'Paste API key here'}
@@ -207,6 +301,7 @@ export function AiSettingsSheet({
                       setApiKey('');
                       setHideKey(false);
                       setPasteStatus(null);
+                      setFetchModelsError(null);
                     }}
                   />
                 ) : null}
@@ -219,15 +314,299 @@ export function AiSettingsSheet({
               ) : null}
             </View>
 
-            <TextField
-              label="Model Override (Optional)"
-              value={model}
-              onChangeText={setModel}
-              placeholder={activeMeta.defaultModel}
-              autoCapitalize="none"
-              autoCorrect={false}
-              hint={`Leave blank for default: ${activeMeta.defaultModel}`}
-            />
+            {/* Model Dropdown Picker */}
+            <View style={{ gap: 6 }}>
+              <View style={styles.fieldLabelRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <AppText variant="label" color={colors.textSecondary}>
+                    Model
+                  </AppText>
+                  {hasLiveModels && liveModels ? (
+                    <Pill label={`Live (${liveModels.length})`} tone="success" />
+                  ) : null}
+                </View>
+
+                <Pressable
+                  onPress={() => {
+                    void handleFetchLiveModels();
+                  }}
+                  disabled={fetchingModels}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.fetchBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      opacity: pressed || fetchingModels ? 0.65 : 1,
+                    },
+                  ]}
+                >
+                  {fetchingModels ? (
+                    <ActivityIndicator size="small" color={colors.primary} style={{ transform: [{ scale: 0.7 }] }} />
+                  ) : (
+                    <Ionicons
+                      name={hasLiveModels ? 'refresh-outline' : 'cloud-download-outline'}
+                      size={13}
+                      color={colors.primary}
+                    />
+                  )}
+                  <AppText variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    {fetchingModels ? 'Loading…' : hasLiveModels ? 'Refresh' : 'Fetch live models'}
+                  </AppText>
+                </Pressable>
+              </View>
+
+              {/* Dropdown Trigger */}
+              <Pressable
+                onPress={() => {
+                  haptics.tap();
+                  setModelMenuOpen((open) => !open);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Choose AI model"
+                style={({ pressed }) => [
+                  styles.dropdownTrigger,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: modelMenuOpen ? colors.primary : colors.border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1, paddingRight: spacing.sm }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <AppText variant="smallStrong" color={colors.text} numberOfLines={1}>
+                      {selectedOption?.label ?? effectiveModelId}
+                    </AppText>
+                    {selectedOption?.badge ? (
+                      <Pill label={selectedOption.badge} tone={effectiveModelId === activeMeta.defaultModel ? 'primary' : 'neutral'} />
+                    ) : !selectedOption ? (
+                      <Pill label="Custom" tone="neutral" />
+                    ) : null}
+                  </View>
+                  <AppText variant="caption" color={colors.textMuted} numberOfLines={1} style={{ marginTop: 2 }}>
+                    {effectiveModelId}
+                  </AppText>
+                </View>
+                <Ionicons
+                  name={modelMenuOpen ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={modelMenuOpen ? colors.primary : colors.textSecondary}
+                />
+              </Pressable>
+
+              {/* Expandable Inline Dropdown Menu */}
+              {modelMenuOpen ? (
+                <View
+                  style={[
+                    styles.dropdownPanel,
+                    { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+                  ]}
+                >
+                  {fetchModelsError ? (
+                    <View
+                      style={[
+                        styles.dropdownBanner,
+                        { backgroundColor: colors.dangerSoft, borderBottomColor: colors.border },
+                      ]}
+                    >
+                      <Ionicons name="alert-circle-outline" size={14} color={colors.danger} />
+                      <AppText variant="caption" color={colors.dangerText} style={{ flex: 1 }}>
+                        {fetchModelsError} Showing preset models below.
+                      </AppText>
+                    </View>
+                  ) : !hasLiveModels ? (
+                    canFetchLive ? (
+                      <Pressable
+                        onPress={() => {
+                          void handleFetchLiveModels();
+                        }}
+                        disabled={fetchingModels}
+                        style={({ pressed }) => [
+                          styles.dropdownBanner,
+                          {
+                            backgroundColor: colors.surfaceAlt,
+                            borderBottomColor: colors.border,
+                            opacity: pressed ? 0.78 : 1,
+                          },
+                        ]}
+                      >
+                        <Ionicons name="cloud-download-outline" size={14} color={colors.primary} />
+                        <AppText variant="caption" color={colors.primary} style={{ flex: 1, fontWeight: '700' }}>
+                          {fetchingModels ? 'Fetching models from provider…' : 'Load live models from your API key'}
+                        </AppText>
+                        <Ionicons name="arrow-forward" size={13} color={colors.primary} />
+                      </Pressable>
+                    ) : (
+                      <View
+                        style={[
+                          styles.dropdownBanner,
+                          { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border },
+                        ]}
+                      >
+                        <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+                        <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
+                          Preset models · Paste API key above to fetch live list
+                        </AppText>
+                      </View>
+                    )
+                  ) : null}
+
+                  {availableModels.length > 6 ? (
+                    <View
+                      style={[
+                        styles.searchRow,
+                        { backgroundColor: colors.inputBg, borderBottomColor: colors.border },
+                      ]}
+                    >
+                      <Ionicons name="search-outline" size={15} color={colors.textMuted} />
+                      <TextInput
+                        value={modelFilter}
+                        onChangeText={setModelFilter}
+                        placeholder="Filter models…"
+                        placeholderTextColor={colors.textMuted}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[styles.searchInput, { color: colors.text }]}
+                      />
+                      {modelFilter.length > 0 ? (
+                        <Pressable onPress={() => setModelFilter('')} hitSlop={8}>
+                          <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  <ScrollView
+                    style={{ maxHeight: 240 }}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {filteredModels.length === 0 ? (
+                      <View style={{ padding: spacing.md, alignItems: 'center' }}>
+                        <AppText variant="caption" color={colors.textMuted}>
+                          No models match &ldquo;{modelFilter.trim()}&rdquo;.
+                        </AppText>
+                      </View>
+                    ) : (
+                      filteredModels.map((item, idx) => {
+                        const isSelected = item.id === effectiveModelId;
+                        return (
+                          <Pressable
+                            key={item.id}
+                            onPress={() => {
+                              setModel(item.id);
+                              setCustomModelMode(false);
+                              setModelMenuOpen(false);
+                              setModelFilter('');
+                              haptics.tap();
+                            }}
+                            style={({ pressed }) => [
+                              styles.modelRow,
+                              {
+                                backgroundColor: isSelected
+                                  ? colors.primarySoft
+                                  : pressed
+                                    ? colors.surfaceAlt
+                                    : colors.surface,
+                                borderTopColor: colors.border,
+                                borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                              },
+                            ]}
+                          >
+                            <View style={{ flex: 1, paddingRight: spacing.sm }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <AppText
+                                  variant="smallStrong"
+                                  color={isSelected ? colors.primarySoftText : colors.text}
+                                  numberOfLines={1}
+                                >
+                                  {item.label}
+                                </AppText>
+                                {item.badge ? (
+                                  <Pill
+                                    label={item.badge}
+                                    tone={isSelected ? 'primary' : 'neutral'}
+                                  />
+                                ) : null}
+                              </View>
+                              <AppText
+                                variant="caption"
+                                color={isSelected ? colors.primarySoftText : colors.textMuted}
+                                numberOfLines={1}
+                                style={{ marginTop: 1 }}
+                              >
+                                {item.id}
+                              </AppText>
+                              {item.description ? (
+                                <AppText
+                                  variant="caption"
+                                  color={isSelected ? colors.primarySoftText : colors.textSecondary}
+                                  numberOfLines={1}
+                                  style={{ marginTop: 1, opacity: isSelected ? 0.85 : 1 }}
+                                >
+                                  {item.description}
+                                </AppText>
+                              ) : null}
+                            </View>
+                            {isSelected ? (
+                              <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })
+                    )}
+                  </ScrollView>
+
+                  <Pressable
+                    onPress={() => {
+                      haptics.tap();
+                      setCustomModelMode(true);
+                      setModelMenuOpen(false);
+                      setModelFilter('');
+                    }}
+                    style={({ pressed }) => [
+                      styles.customRow,
+                      {
+                        borderTopColor: colors.border,
+                        backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="create-outline" size={15} color={colors.primary} />
+                    <AppText variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                      Enter custom model ID…
+                    </AppText>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {customModelMode ? (
+                <View style={{ gap: 6, marginTop: 4 }}>
+                  <TextField
+                    value={model}
+                    onChangeText={setModel}
+                    placeholder={activeMeta.defaultModel}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    hint={`Leave blank for default: ${activeMeta.defaultModel}`}
+                  />
+                  <Pressable
+                    onPress={() => {
+                      haptics.tap();
+                      setCustomModelMode(false);
+                      setModelMenuOpen(true);
+                    }}
+                    style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <Ionicons name="list-outline" size={14} color={colors.primary} />
+                    <AppText variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                      Back to model list
+                    </AppText>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : (
           <View style={[styles.guardCard, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
@@ -263,6 +642,70 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
+  },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+    gap: spacing.sm,
+  },
+  fetchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  dropdownPanel: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  dropdownBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    paddingVertical: 4,
+  },
+  modelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  customRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   guardCard: {
     flexDirection: 'row',

@@ -44,6 +44,7 @@ export function Sheet({
       contentContainerStyle={{ paddingBottom: spacing.lg }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
     >
       {children}
     </ScrollView>
