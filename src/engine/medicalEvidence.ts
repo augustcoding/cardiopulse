@@ -16,6 +16,27 @@ const STOP_WORDS = new Set([
   'i', 'me', 'my', 'we', 'our', 'you', 'your', 'patient', 'patients',
   'tell', 'explain', 'give', 'list', 'please', 'help', 'need', 'want', 'best',
   'latest', 'current', 'recommended', 'vs', 'versus', 'use', 'used', 'using',
+  // Conversational & tutor filler words for in-case Pulse Consult
+  'mean', 'means', 'meaning', 'define', 'definition', 'understand', 'confused', 'unsure',
+  'brainstorm', 'idea', 'ideas', 'think', 'thinking', 'thought', 'thoughts',
+  'suggest', 'suggests', 'suggesting', 'consider', 'considering', 'weigh', 'compare',
+  'comparing', 'difference', 'walk', 'talk', 'discuss', 'check', 'look', 'looking',
+  'next', 'step', 'steps', 'option', 'options', 'choice', 'choices', 'case', 'chart',
+  'currently', 'now', 'here', 'today', 'far', 'yet', 'more', 'deeper', 'depth',
+  'something', 'else', 'anything', 'really', 'actually', 'simply', 'briefly', 'quickly',
+  'without', 'giving', 'away', 'answer', 'spoiler', 'spoilers', 'term', 'terms',
+  'word', 'words', 'don', 'doesn', 'didn', 'isn', 'aren', 'wasn', 'weren', 'won',
+  'couldn', 'shouldn', 'wouldn', 'cant', 'wont', 'dont', 'doesnt', 'didnt', 'isnt',
+  'arent', 'whats', 'hows', 'whys', 'ordered', 'deserve', 'attention', 'prioritize',
+  'argue', 'argues', 'against', 'leading', 'main', 'key', 'general', 'principles',
+  'factors', 'guide', 'potentially', 'watch', 'concepts', 'purpose', 'utility', 'setting',
+  'hypotheses', 'hypothesis', 'differentials', 'differential', 'presenting', 'presentation',
+  'findings', 'finding', 'results', 'result', 'symptoms', 'symptom', 'pitfalls', 'pitfall',
+  'interventions', 'intervention', 'comorbidities', 'comorbidity', 'complications', 'complication',
+  'rationale', 'pathophysiology', 'vitals', 'vital', 'exam', 'bedside', 'tests', 'test',
+  'investigation', 'investigations', 'stabilization', 'stabilisation', 'safety',
+  'contraindications', 'contraindication', 'monitoring', 'screen', 'screening', 'urgent',
+  'harmful', 'clinical', 'medical', 'flag', 'flags', 'yield',
 ]);
 
 /** Generic clinical meta-words that should not dominate search specificity or local case matching. */
@@ -269,16 +290,54 @@ export function extractCoreMedicalTerms(question: string): string[] {
   return specific;
 }
 
+const STANDALONE_TERM_INTENT_RE =
+  /\b(what\s+(is|are|does|do)\b|define\b|meaning\s+of\b|explain\s+(the\s+)?(term|word|concept)\b|don'?t\s+understand\b|unfamiliar\s+with\b)/i;
+
+const CLINICAL_ACTION_INTENT_RE =
+  /\b(treatment|manage|management|diagnosis|diagnostic|guideline|guidelines|consensus|thrombolysis|anticoagulation|antibiotics|dosing|dose|regimen|criteria|workup|protocol|first-line|second-line)\b/i;
+
+const DEICTIC_CASE_REF_RE =
+  /\b(this\s+(patient|case|presentation|ecg|xray|x-ray|ct|chart|result|lab)|here|these\s+(vitals|labs|results|findings)|my\s+patient|ordered\s+so\s+far)\b/i;
+
+/**
+ * Returns true when the learner is asking to define/explain a standalone medical term
+ * (e.g. "What does pulsus paradoxus mean?"), so search stays focused on that term
+ * instead of mixing in prior chat or active-case context.
+ */
+export function isStandaloneTermQuery(question: string): boolean {
+  if (extractCoreMedicalTerms(question).length < 1) return false;
+  if (DEICTIC_CASE_REF_RE.test(question)) return false;
+  if (/\b(mean|means|meaning|define|definition|don'?t\s+understand|unfamiliar\s+with|explain\s+(the\s+)?(term|word|concept))\b/i.test(question)) {
+    return true;
+  }
+  return STANDALONE_TERM_INTENT_RE.test(question) && !CLINICAL_ACTION_INTENT_RE.test(question);
+}
+
 /** Builds a clean, PubMed/Europe PMC–friendly biomedical search query from natural language. */
-export function buildClinicalSearchQuery(question: string, priorTopicContext?: string): string {
+export function buildClinicalSearchQuery(
+  question: string,
+  priorTopicContext?: string,
+  fallbackContext?: string,
+): string {
   const core = extractCoreMedicalTerms(question);
   const allTokens = extractNormalizedTokens(question);
 
-  // If this looks like a short follow-up question ("What if potassium is 3.0?"), inherit topic terms
+  // Standalone term lookups stay strictly focused on the term itself.
+  if (isStandaloneTermQuery(question)) {
+    return core.slice(0, 4).join(' ');
+  }
+
+  // If this looks like a short or deictic follow-up, inherit topic terms from prior turn then case anchor
   const mergedCore = [...core];
   if (mergedCore.length < 2 && priorTopicContext) {
     for (const pt of extractCoreMedicalTerms(priorTopicContext)) {
       if (!mergedCore.includes(pt)) mergedCore.push(pt);
+      if (mergedCore.length >= 4) break;
+    }
+  }
+  if (mergedCore.length < 2 && fallbackContext) {
+    for (const ft of extractCoreMedicalTerms(fallbackContext)) {
+      if (!mergedCore.includes(ft)) mergedCore.push(ft);
       if (mergedCore.length >= 4) break;
     }
   }
@@ -298,15 +357,27 @@ export function buildClinicalSearchQuery(question: string, priorTopicContext?: s
   return allTokens.slice(0, 5).join(' ');
 }
 
-function buildBroadFallbackQuery(question: string, priorTopicContext?: string): string {
+function buildBroadFallbackQuery(
+  question: string,
+  priorTopicContext?: string,
+  fallbackContext?: string,
+): string {
   const core = extractCoreMedicalTerms(question);
+  if (isStandaloneTermQuery(question)) return core.slice(0, 3).join(' ');
   if (core.length >= 2) return core.slice(0, 3).join(' ');
+  const merged = [...core];
   if (priorTopicContext) {
-    const merged = [...core, ...extractCoreMedicalTerms(priorTopicContext)];
-    const unique = Array.from(new Set(merged));
-    if (unique.length >= 2) return unique.slice(0, 3).join(' ');
+    for (const pt of extractCoreMedicalTerms(priorTopicContext)) {
+      if (!merged.includes(pt)) merged.push(pt);
+    }
   }
-  return buildClinicalSearchQuery(question, priorTopicContext);
+  if (merged.length < 2 && fallbackContext) {
+    for (const ft of extractCoreMedicalTerms(fallbackContext)) {
+      if (!merged.includes(ft)) merged.push(ft);
+    }
+  }
+  if (merged.length >= 2) return merged.slice(0, 3).join(' ');
+  return buildClinicalSearchQuery(question, priorTopicContext, fallbackContext);
 }
 
 function inferEvidenceBadge(pubTypes: string[], title: string): string {
@@ -662,15 +733,18 @@ export function searchLocalCaseBank(
   allCases: readonly ClinicalCase[],
   limit = 2,
   priorTopicContext?: string,
+  excludeCaseIds?: readonly string[],
 ): Omit<EvidenceSource, 'index'>[] {
+  const excluded = excludeCaseIds && excludeCaseIds.length > 0 ? new Set(excludeCaseIds) : null;
   let specificTerms = extractCoreMedicalTerms(question);
-  if (specificTerms.length < 1 && priorTopicContext) {
+  if (specificTerms.length < 1 && priorTopicContext && !isStandaloneTermQuery(question)) {
     specificTerms = extractCoreMedicalTerms(priorTopicContext);
   }
   if (specificTerms.length === 0) return [];
 
   const scored: { score: number; c: ClinicalCase }[] = [];
   for (const c of allCases) {
+    if (excluded?.has(c.id)) continue;
     const correctDx = c.differentials.find((d) => d.id === c.correctDiagnosisId)?.label ?? '';
     const primaryHay = extractNormalizedTokens(`${c.title} ${c.subtitle} ${correctDx} ${c.tags.join(' ')}`).join(' ');
     const bodyHay = extractNormalizedTokens(`${c.explanation} ${c.keyPoints.join(' ')}`).join(' ');
@@ -715,6 +789,13 @@ export function searchLocalCaseBank(
   });
 }
 
+export interface RetrieveEvidenceOptions {
+  /** Spoiler-safe topic anchor from the active case used only when the question lacks specific medical terms. */
+  caseFallbackContext?: string;
+  /** Case IDs excluded from local case-bank matching (prevents spoiling active or linked follow-up cases). */
+  excludeCaseIds?: readonly string[];
+}
+
 /**
  * Retrieves verified peer-reviewed clinical evidence from Europe PMC (PubMed/MEDLINE)
  * using guideline + highly-cited parallel passes, progressive relaxation, NCBI PubMed
@@ -725,12 +806,30 @@ export async function retrieveVerifiedEvidence(
   allCases: readonly ClinicalCase[],
   fetcher: FetchLike = fetch,
   priorTopicContext?: string,
+  options?: RetrieveEvidenceOptions,
 ): Promise<EvidenceRetrievalResult> {
-  const focusedQuery = buildClinicalSearchQuery(question, priorTopicContext);
-  const broadQuery = buildBroadFallbackQuery(question, priorTopicContext);
-  const rankingTerms = extractCoreMedicalTerms(
-    priorTopicContext && extractCoreMedicalTerms(question).length < 2 ? `${question} ${priorTopicContext}` : question,
-  );
+  const fallbackContext = options?.caseFallbackContext;
+  const focusedQuery = buildClinicalSearchQuery(question, priorTopicContext, fallbackContext);
+  const broadQuery = buildBroadFallbackQuery(question, priorTopicContext, fallbackContext);
+
+  let rankingTerms: string[];
+  if (isStandaloneTermQuery(question)) {
+    rankingTerms = extractCoreMedicalTerms(question);
+  } else {
+    const core = extractCoreMedicalTerms(question);
+    const merged = [...core];
+    if (merged.length < 2 && priorTopicContext) {
+      for (const pt of extractCoreMedicalTerms(priorTopicContext)) {
+        if (!merged.includes(pt)) merged.push(pt);
+      }
+    }
+    if (merged.length < 2 && fallbackContext) {
+      for (const ft of extractCoreMedicalTerms(fallbackContext)) {
+        if (!merged.includes(ft)) merged.push(ft);
+      }
+    }
+    rankingTerms = merged;
+  }
 
   if (!focusedQuery) {
     return { queryUsed: '', sources: [], onlineAttempted: false, onlineFailed: false };
@@ -785,7 +884,13 @@ export async function retrieveVerifiedEvidence(
     }
   }
 
-  const localMatches = searchLocalCaseBank(question, allCases, onlineSources.length === 0 ? 3 : 1, priorTopicContext);
+  const localMatches = searchLocalCaseBank(
+    question,
+    allCases,
+    onlineSources.length === 0 ? 3 : 1,
+    priorTopicContext,
+    options?.excludeCaseIds,
+  );
 
   const combined = [...onlineSources, ...localMatches].slice(0, MAX_SOURCES);
   const indexed: EvidenceSource[] = combined.map((s, i) => ({

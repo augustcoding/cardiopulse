@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   KeyboardAvoidingView,
@@ -10,13 +9,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AiSettingsSheet } from '@/components/consult/AiSettingsSheet';
-import { CitationText } from '@/components/consult/CitationText';
+import { ConsultComposer } from '@/components/consult/ConsultComposer';
+import { ConsultLoadingBubble, ConsultMessageItem } from '@/components/consult/ConsultMessageItem';
 import { SourceDetailSheet } from '@/components/consult/SourceDetailSheet';
 import { AppText, Card, IconBadge, IconButton, Pill } from '@/components/ui';
 import { askMedicalAssistant, getProviderMeta, resolveModelName } from '@/engine/medicalChat';
@@ -178,139 +177,16 @@ export default function ConsultScreen(): React.JSX.Element {
     setTimeout(() => setCopiedMsgId((curr) => (curr === msg.id ? null : curr)), 1800);
   };
 
-  const renderMessage = ({ item }: { item: ChatMessage }): React.JSX.Element => {
-    if (item.role === 'user') {
-      return (
-        <View style={styles.userRow}>
-          <View style={[styles.userBubble, { backgroundColor: colors.primary }]}>
-            <AppText variant="body" color={colors.onPrimary}>
-              {item.content}
-            </AppText>
-          </View>
-        </View>
-      );
-    }
-
-    const sources = item.sources ?? [];
-    const isWarning = item.mode === 'no_evidence' || item.mode === 'error';
-
-    return (
-      <View style={styles.assistantRow}>
-        <View
-          style={[
-            styles.assistantCard,
-            { backgroundColor: colors.surface, borderColor: isWarning ? colors.warning : colors.border },
-            isDark ? null : cardShadow,
-          ]}
-        >
-          {/* Verification Header */}
-          <View style={styles.msgHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-              <Ionicons
-                name={isWarning ? 'alert-circle' : 'shield-checkmark'}
-                size={16}
-                color={isWarning ? colors.warning : colors.success}
-              />
-              <AppText variant="caption" color={isWarning ? colors.warningText : colors.successText} style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                {item.providerLabel ?? 'Verified Medical Evidence'}
-              </AppText>
-            </View>
-            <Pressable
-              onPress={() => {
-                void handleCopyMessage(item);
-              }}
-              hitSlop={8}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-            >
-              <Ionicons
-                name={copiedMsgId === item.id ? 'checkmark' : 'copy-outline'}
-                size={14}
-                color={copiedMsgId === item.id ? colors.success : colors.textMuted}
-              />
-              <AppText variant="caption" color={copiedMsgId === item.id ? colors.success : colors.textMuted}>
-                {copiedMsgId === item.id ? 'Copied' : 'Copy'}
-              </AppText>
-            </Pressable>
-          </View>
-
-          {/* Body with clickable inline citations */}
-          <CitationText
-            text={item.content}
-            maxCitation={sources.length}
-            onPressCitation={(idx) => openSource(sources, idx)}
-          />
-
-          {/* Interactive Verified Source Cards Strip */}
-          {sources.length > 0 ? (
-            <View style={[styles.sourcesSection, { borderTopColor: colors.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }}>
-                <AppText variant="label" color={colors.textSecondary}>
-                  Verified Sources ({sources.length})
-                </AppText>
-                <AppText variant="caption" color={colors.textMuted}>
-                  Tap to inspect & open PubMed
-                </AppText>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={{ flexDirection: 'row', gap: spacing.xs + 2 }}>
-                  {sources.map((src) => (
-                    <Pressable
-                      key={src.id}
-                      onPress={() => {
-                        haptics.tap();
-                        openSource(sources, src.index);
-                      }}
-                      style={({ pressed }) => [
-                        styles.sourceChip,
-                        {
-                          backgroundColor: colors.surfaceAlt,
-                          borderColor: src.isHighImpactJournal ? colors.primary : colors.border,
-                          opacity: pressed ? 0.78 : 1,
-                        },
-                      ]}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <View style={[styles.citeNumBadge, { backgroundColor: colors.primarySoft }]}>
-                          <AppText variant="caption" color={colors.primarySoftText} style={{ fontWeight: '800', fontSize: 10 }}>
-                            {src.index}
-                          </AppText>
-                        </View>
-                        <AppText variant="caption" color={colors.text} style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                          {src.journal}
-                        </AppText>
-                        <AppText variant="caption" color={colors.textMuted}>
-                          {src.year}
-                        </AppText>
-                      </View>
-                      <AppText variant="caption" color={colors.textSecondary} numberOfLines={2} style={{ marginTop: 4 }}>
-                        {src.title}
-                      </AppText>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
-                        <Ionicons
-                          name={src.sourceType === 'guideline_bank' ? 'medical-outline' : 'link-outline'}
-                          size={11}
-                          color={colors.primary}
-                        />
-                        <AppText variant="caption" color={colors.primary} style={{ fontWeight: '700', fontSize: 10 }}>
-                          {src.evidenceBadge}
-                        </AppText>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {item.verificationNote ? (
-            <AppText variant="caption" color={colors.textMuted} style={{ marginTop: spacing.xs }}>
-              {item.verificationNote}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-    );
-  };
+  const renderMessage = ({ item }: { item: ChatMessage }): React.JSX.Element => (
+    <ConsultMessageItem
+      message={item}
+      copied={copiedMsgId === item.id}
+      onCopy={(msg) => {
+        void handleCopyMessage(msg);
+      }}
+      onOpenSource={openSource}
+    />
+  );
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
@@ -465,61 +341,21 @@ export default function ConsultScreen(): React.JSX.Element {
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            ListFooterComponent={
-              loading ? (
-                <View style={[styles.loadingCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <ActivityIndicator size="small" color={colors.primary} />
-                  <AppText variant="small" color={colors.textSecondary} style={{ marginLeft: spacing.sm, flex: 1 }}>
-                    {loadingStatus}
-                  </AppText>
-                </View>
-              ) : undefined
-            }
+            ListFooterComponent={loading ? <ConsultLoadingBubble status={loadingStatus} /> : undefined}
           />
         )}
 
         {/* Composer */}
-        <View style={[styles.composerWrap, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Ask a clinical question (guideline, workup, dosing)…"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={800}
-              editable={!loading}
-              style={[styles.composerInput, { color: colors.text }]}
-              onSubmitEditing={() => {
-                if (Platform.OS === 'web') void handleSend();
-              }}
-            />
-            <Pressable
-              onPress={() => {
-                void handleSend();
-              }}
-              disabled={loading || draft.trim().length === 0}
-              accessibilityRole="button"
-              accessibilityLabel="Send clinical question"
-              style={({ pressed }) => [
-                styles.sendBtn,
-                {
-                  backgroundColor: loading || draft.trim().length === 0 ? colors.surfaceAlt : colors.primary,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
-            >
-              <Ionicons
-                name="arrow-up"
-                size={19}
-                color={loading || draft.trim().length === 0 ? colors.textMuted : colors.onPrimary}
-              />
-            </Pressable>
-          </View>
-          <AppText variant="caption" color={colors.textMuted} align="center" style={{ marginTop: 4, fontSize: 10 }}>
-            Educational decision support grounded in PubMed / Europe PMC — verify sources before bedside care.
-          </AppText>
-        </View>
+        <ConsultComposer
+          value={draft}
+          onChangeText={setDraft}
+          onSend={() => {
+            void handleSend();
+          }}
+          loading={loading}
+          placeholder="Ask a clinical question (guideline, workup, dosing)…"
+          disclaimer="Educational decision support grounded in PubMed / Europe PMC — verify sources before bedside care."
+        />
       </KeyboardAvoidingView>
 
       <SourceDetailSheet
@@ -585,85 +421,5 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,
-  },
-  userRow: {
-    alignItems: 'flex-end',
-  },
-  userBubble: {
-    maxWidth: '84%',
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.lg,
-    borderBottomRightRadius: 4,
-  },
-  assistantRow: {
-    alignItems: 'stretch',
-  },
-  assistantCard: {
-    padding: spacing.md + 2,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  msgHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  sourcesSection: {
-    marginTop: spacing.md,
-    paddingTop: spacing.sm + 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  sourceChip: {
-    width: 210,
-    padding: spacing.sm + 2,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  citeNumBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  loadingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  composerWrap: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  inputBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    paddingLeft: spacing.md,
-    paddingRight: 6,
-    paddingVertical: 6,
-    gap: spacing.sm,
-  },
-  composerInput: {
-    flex: 1,
-    fontSize: 15,
-    maxHeight: 110,
-    paddingVertical: 6,
-  },
-  sendBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

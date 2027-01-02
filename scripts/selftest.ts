@@ -17,12 +17,19 @@ import {
   parseSemver,
 } from '../src/engine/githubSync';
 import {
+  buildCaseConsultContext,
+  buildCaseContextPromptBlock,
+  buildCaseEvidenceAnchor,
+  getCaseQuickPrompts,
+} from '../src/engine/caseConsult';
+import {
   buildClinicalSearchQuery,
   buildVerifiedEvidenceAnswer,
   cleanAbstractText,
   cleanJournalTitle,
   extractCitedIndices,
   isHighImpactJournal,
+  isStandaloneTermQuery,
   parseEuropePmcResults,
   parsePubMedXml,
   sanitizeCitations,
@@ -31,6 +38,7 @@ import {
 import {
   AI_PROVIDERS,
   askMedicalAssistant,
+  buildCaseCompanionSystemPrompt,
   DEFAULT_AI_CHAT_SETTINGS,
   deriveModelsEndpointUrl,
   fetchProviderModels,
@@ -811,6 +819,107 @@ async function runAsyncConsultTests(): Promise<void> {
       }),
   });
   check('Groq live model fetch succeeds & filters whisper', groqFetchOk.ok && groqFetchOk.models.length === 2);
+
+  // 5. Active-case Pulse Consult Companion (Gemini RAG): injects snapshot & no-spoiler rules, excludes active case, strips [9]
+  const mockChestPainEpmc = {
+    resultList: {
+      result: [
+        {
+          source: 'MED',
+          pmid: '37622654',
+          doi: '10.1093/eurheartj/ehad191',
+          title: '2023 ESC Guidelines for the management of acute chest pain and coronary syndromes',
+          authorString: 'Byrne RA, Rossello X, Coughlan JJ',
+          journalTitle: 'Eur Heart J',
+          pubYear: '2023',
+          pubTypeList: { pubType: ['Practice Guideline', 'Journal Article'] },
+          abstractText:
+            'Patients presenting with acute chest pain, diaphoresis, and shortness of breath require rapid differential evaluation across cardiopulmonary emergencies including ischemia, aortic dissection, and pulmonary embolism.',
+        },
+      ],
+    },
+  };
+  const stemiActiveCtx = buildCaseConsultContext({
+    caseData: stemi,
+    step: 2,
+    orderedIds: ['stemi-ecg'],
+    revealedReports: {},
+    selectedDiagnosisId: null,
+    selectedComorbidityIds: [],
+    selectedManagementIds: [],
+    result: null,
+  });
+  let capturedSystem = '';
+  let capturedUserPrompt = '';
+  const activeCaseRag = await askMedicalAssistant({
+    question: 'Brainstorm key differentials for this patient',
+    history: [],
+    allCases: SEED_ALL_CASES,
+    settings: { ...DEFAULT_AI_CHAT_SETTINGS, provider: 'gemini', apiKey: 'test-key' },
+    caseContext: stemiActiveCtx,
+    fetcher: async (url, init) => {
+      if (url.includes('europepmc')) return mockJsonResponse(mockChestPainEpmc);
+      const parsedBody = JSON.parse(String(init?.body ?? '{}')) as {
+        systemInstruction?: { parts?: { text?: string }[] };
+        contents?: { parts?: { text?: string }[] }[];
+      };
+      capturedSystem = parsedBody.systemInstruction?.parts?.[0]?.text ?? '';
+      capturedUserPrompt = parsedBody.contents?.[0]?.parts?.[0]?.text ?? '';
+      return mockJsonResponse({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: '**Differentials to Weigh**\nConsider acute cardiopulmonary causes [1]. Invalid ref [9].' }],
+            },
+          },
+        ],
+      });
+    },
+  });
+  eq('Active case Gemini RAG succeeds', activeCaseRag.mode, 'rag_llm');
+  check('Active case Gemini prompt contains VISIBLE CASE SNAPSHOT', capturedUserPrompt.includes('VISIBLE CASE SNAPSHOT'));
+  check('Active case Gemini system prompt contains NO-SPOILER rules', capturedSystem.includes('NO-SPOILER TUTOR'));
+  check('Active case Gemini RAG keeps [1] and strips [9]', activeCaseRag.content.includes('[1]') && !activeCaseRag.content.includes('[9]'));
+  check(
+    'Active case Gemini RAG excludes active case from sources',
+    !(activeCaseRag.sources ?? []).some((s) => s.id === `CASE:${stemi.id}`),
+  );
+
+  // 6. Active-case zero-key Evidence Mode uses fallback anchor without returning active case
+  const peCase = SEED_ALL_CASES.find((c) => c.id === 'pe-massive')!;
+  const peActiveCtx = buildCaseConsultContext({
+    caseData: peCase,
+    step: 1,
+    orderedIds: [],
+    revealedReports: {},
+    selectedDiagnosisId: null,
+    selectedComorbidityIds: [],
+    selectedManagementIds: [],
+    result: null,
+  });
+  let epmcSawAnchor = false;
+  const activeEvidence = await askMedicalAssistant({
+    question: 'Brainstorm key differentials for this patient',
+    history: [],
+    allCases: SEED_ALL_CASES,
+    settings: DEFAULT_AI_CHAT_SETTINGS,
+    caseContext: peActiveCtx,
+    fetcher: async (url) => {
+      if (url.includes('europepmc')) {
+        const lower = decodeURIComponent(url).toLowerCase();
+        if (lower.includes('collapse') || lower.includes('breathlessness')) {
+          epmcSawAnchor = true;
+        }
+        return mockJsonResponse(mockEpmcPayload);
+      }
+      return mockJsonResponse({});
+    },
+  });
+  check('Active case Evidence Mode uses fallback anchor in Europe PMC search', epmcSawAnchor);
+  check(
+    'Active case Evidence Mode never returns active case as local source',
+    !(activeEvidence.sources ?? []).some((s) => s.id === `CASE:${peCase.id}`),
+  );
 }
 
 // ============================================================ Clinical images integrity & validator
@@ -953,6 +1062,134 @@ eq('stemi-anterior stemi-monitor is essential', stemiMonitor?.value, 'essential'
 check('stemi-anterior stemi-monitor does not bundle oxygen', !(stemiMonitor?.label.toLowerCase().includes('oxygen') ?? true));
 eq('stemi-anterior stemi-o2 is unnecessary', stemiO2?.value, 'unnecessary');
 check('stemi-anterior stemi-ntg omits SBP/90 hint', !(stemiNtg?.label.includes('SBP') ?? true) && !(stemiNtg?.label.includes('90') ?? true));
+
+// ============================================================ Pulse Consult Case Companion (anti-spoiler & context engine)
+check('isStandaloneTermQuery detects pulsus paradoxus definition', isStandaloneTermQuery('What does pulsus paradoxus mean?'));
+eq('buildClinicalSearchQuery keeps standalone term clean', buildClinicalSearchQuery('What does pulsus paradoxus mean?', 'cardiac tamponade', 'chest pain'), 'pulsus paradoxus');
+check('isStandaloneTermQuery detects "don\'t understand" term lookup', isStandaloneTermQuery("I don't understand diaphoresis"));
+eq('buildClinicalSearchQuery isolates diaphoresis', buildClinicalSearchQuery("I don't understand diaphoresis", 'ACS', 'syncope'), 'diaphoresis');
+check(
+  'buildClinicalSearchQuery pulls fallback anchor for deictic brainstorm',
+  buildClinicalSearchQuery('Brainstorm key differentials for this patient', undefined, 'Crushing central chest pain radiating to jaw').includes('chest'),
+);
+check('isStandaloneTermQuery is false for deictic patient question', !isStandaloneTermQuery('What does this ECG show for this patient?'));
+
+// searchLocalCaseBank excludes active/linked cases
+eq(
+  'searchLocalCaseBank excludes pe-massive when in excludeCaseIds',
+  searchLocalCaseBank('management of acute pulmonary embolism', SEED_ALL_CASES, 2, undefined, ['pe-massive']).some((s) => s.id === 'CASE:pe-massive'),
+  false,
+);
+
+// Step 1–4 active-mode context & anti-spoiler checks across all 26 built-in seed cases
+for (const c of SEED_ALL_CASES) {
+  const step1Ctx = buildCaseConsultContext({
+    caseData: c,
+    step: 1,
+    orderedIds: [],
+    revealedReports: {},
+    selectedDiagnosisId: null,
+    selectedComorbidityIds: [],
+    selectedManagementIds: [],
+    result: null,
+  });
+  eq(`${c.id} step1 stage is active`, step1Ctx.stage, 'active');
+  eq(`${c.id} step1 reviewSummary undefined`, step1Ctx.reviewSummary, undefined);
+  check(`${c.id} step1 excludeCaseIds includes self`, step1Ctx.excludeCaseIds.includes(c.id));
+  if (c.followUp) check(`${c.id} step1 excludeCaseIds includes followUp`, step1Ctx.excludeCaseIds.includes(c.followUp.id));
+  if (c.parentCaseId) check(`${c.id} step1 excludeCaseIds includes parentCaseId`, step1Ctx.excludeCaseIds.includes(c.parentCaseId));
+  const step1Prompt = buildCaseContextPromptBlock(step1Ctx);
+  check(`${c.id} step1 prompt hides explanation`, !step1Prompt.includes(c.explanation));
+  if (c.pitfalls[0]) check(`${c.id} step1 prompt hides pitfall`, !step1Prompt.includes(c.pitfalls[0]));
+  const step1Anchor = buildCaseEvidenceAnchor(step1Ctx);
+  check(`${c.id} step1 anchor is non-empty`, step1Anchor.length > 0);
+  check(`${c.id} step1 anchor omits case title`, !step1Anchor.toLowerCase().includes(c.title.toLowerCase()));
+
+  const labInv = c.investigations.find((t) => !t.image);
+  const imgInv = c.investigations.find((t) => t.image && t.image.hideReportInitially !== false);
+  const orderedForStep2 = [labInv?.id, imgInv?.id].filter((x): x is string => Boolean(x));
+  const step2HiddenCtx = buildCaseConsultContext({
+    caseData: c,
+    step: 2,
+    orderedIds: orderedForStep2,
+    revealedReports: {},
+    selectedDiagnosisId: null,
+    selectedComorbidityIds: [],
+    selectedManagementIds: [],
+    result: null,
+  });
+  const step2Prompt = buildCaseContextPromptBlock(step2HiddenCtx);
+  check(`${c.id} step2 hides un-ordered tests`, step2HiddenCtx.orderedResults.length === orderedForStep2.length);
+  check(`${c.id} step2 hides explanation`, !step2Prompt.includes(c.explanation));
+  if (c.pitfalls[0]) check(`${c.id} step2 hides pitfall`, !step2Prompt.includes(c.pitfalls[0]));
+  if (imgInv) {
+    const imgEntry = step2HiddenCtx.orderedResults.find((r) => r.id === imgInv.id);
+    eq(`${c.id} unrevealed image awaitingImageInterpretation`, imgEntry?.awaitingImageInterpretation, true);
+    eq(`${c.id} unrevealed image omits result`, imgEntry?.result, undefined);
+    check(`${c.id} step2 prompt omits unrevealed image report`, !step2Prompt.includes(imgInv.result));
+
+    const step2RevealedCtx = buildCaseConsultContext({
+      caseData: c,
+      step: 2,
+      orderedIds: orderedForStep2,
+      revealedReports: { [imgInv.id]: true },
+      selectedDiagnosisId: null,
+      selectedComorbidityIds: [],
+      selectedManagementIds: [],
+      result: null,
+    });
+    const revEntry = step2RevealedCtx.orderedResults.find((r) => r.id === imgInv.id);
+    eq(`${c.id} revealed image includes result`, revEntry?.result, imgInv.result);
+    check(`${c.id} revealed image clears awaiting flag`, !revEntry?.awaitingImageInterpretation);
+  }
+}
+
+// Step 5 review mode & quick prompts checks
+const stemiReviewRes = buildCaseResult(stemi, perfectAnswers(stemi), null);
+const stemiReviewCtx = buildCaseConsultContext({
+  caseData: stemi,
+  step: 5,
+  orderedIds: ['stemi-ecg'],
+  revealedReports: {},
+  selectedDiagnosisId: stemi.correctDiagnosisId,
+  selectedComorbidityIds: [],
+  selectedManagementIds: [],
+  result: stemiReviewRes,
+});
+eq('Step 5 review stage', stemiReviewCtx.stage, 'review');
+eq('Step 5 review excludeCaseIds empty', stemiReviewCtx.excludeCaseIds.length, 0);
+eq(
+  'Step 5 review confirmedDiagnosis matches correct label',
+  stemiReviewCtx.reviewSummary?.confirmedDiagnosis,
+  stemi.differentials.find((d) => d.id === stemi.correctDiagnosisId)?.label,
+);
+eq('Step 5 review scorePercent matches', stemiReviewCtx.reviewSummary?.scorePercent, stemiReviewRes.breakdown.total);
+check(
+  'Step 5 prompt uses debrief header',
+  buildCaseContextPromptBlock(stemiReviewCtx).includes('COMPLETED CASE DEBRIEF CONTEXT'),
+);
+check(
+  'buildCaseCompanionSystemPrompt switches to debrief rules in review',
+  buildCaseCompanionSystemPrompt(stemiReviewCtx).includes('COMPLETED CASE DEBRIEF RULES'),
+);
+for (const s of [1, 2, 3, 4, 5] as const) {
+  const ctx =
+    s === 5
+      ? stemiReviewCtx
+      : buildCaseConsultContext({
+          caseData: stemi,
+          step: s,
+          orderedIds: ['stemi-ecg'],
+          revealedReports: {},
+          selectedDiagnosisId: null,
+          selectedComorbidityIds: [],
+          selectedManagementIds: [],
+          result: null,
+        });
+  const qp = getCaseQuickPrompts(ctx);
+  eq(`getCaseQuickPrompts step ${s} returns 3 prompts`, qp.length, 3);
+  check(`getCaseQuickPrompts step ${s} non-empty`, qp.every((p) => p.tag.trim().length > 0 && p.prompt.trim().length > 0));
+}
 
 void runAsyncConsultTests().then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);

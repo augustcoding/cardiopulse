@@ -1,10 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BriefStep } from '@/components/case/BriefStep';
+import { CaseConsultDrawer } from '@/components/case/CaseConsultDrawer';
 import { DiagnosisStep } from '@/components/case/DiagnosisStep';
 import { InvestigationsStep } from '@/components/case/InvestigationsStep';
 import { ManagementStep } from '@/components/case/ManagementStep';
@@ -12,15 +22,22 @@ import { PatientChartSheet } from '@/components/case/PatientChartSheet';
 import { SummaryStep } from '@/components/case/SummaryStep';
 import { AppText, Button, EmptyState, IconButton, Pill } from '@/components/ui';
 import { SPECIALTY_META } from '@/data/specialties';
+import { buildCaseConsultContext } from '@/engine/caseConsult';
+import { askMedicalAssistant } from '@/engine/medicalChat';
 import { pickClinicalCase } from '@/engine/selection';
-import { useAllCases, useAppStore } from '@/store/useAppStore';
+import { MAX_CHAT_MESSAGES, useAllCases, useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 import type { ClinicalCase } from '@/types/case';
+import type { CaseConsultStep, ChatMessage } from '@/types/chat';
 import type { CaseResult } from '@/types/progress';
 import { haptics } from '@/utils/haptics';
 
-type Step = 1 | 2 | 3 | 4 | 5;
+type Step = CaseConsultStep;
+
+function createChatId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
 
 const STEP_NAMES: Record<Step, string> = {
   1: 'Patient Brief',
@@ -78,16 +95,61 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
   const recordCaseAttempt = useAppStore((s) => s.recordCaseAttempt);
   const getAllCases = useAppStore((s) => s.getAllCases);
   const caseResults = useAppStore((s) => s.caseResults);
+  const aiChatSettings = useAppStore((s) => s.settings.aiChat);
+  const allCases = useAllCases();
 
   const [step, setStep] = useState<Step>(1);
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
+  const [revealedReports, setRevealedReports] = useState<Record<string, boolean>>({});
   const [selectedDiagnosisId, setSelectedDiagnosisId] = useState<string | null>(null);
   const [selectedComorbidityIds, setSelectedComorbidityIds] = useState<string[]>([]);
   const [selectedManagementIds, setSelectedManagementIds] = useState<string[]>([]);
   const [result, setResult] = useState<CaseResult | null>(null);
   const [attemptSeq, setAttemptSeq] = useState(0);
   const [chartOpen, setChartOpen] = useState(false);
+  const [consultOpen, setConsultOpen] = useState(false);
+  const [caseChatMessages, setCaseChatMessages] = useState<ChatMessage[]>([]);
+  const [consultLoading, setConsultLoading] = useState(false);
+  const [consultLoadingStatus, setConsultLoadingStatus] = useState('Searching PubMed & Europe PMC…');
   const [allowLeave, setAllowLeave] = useState(false);
+
+  const consultGenRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const caseContext = useMemo(
+    () =>
+      buildCaseConsultContext({
+        caseData,
+        step,
+        orderedIds,
+        revealedReports,
+        selectedDiagnosisId,
+        selectedComorbidityIds,
+        selectedManagementIds,
+        result,
+      }),
+    [
+      caseData,
+      step,
+      orderedIds,
+      revealedReports,
+      selectedDiagnosisId,
+      selectedComorbidityIds,
+      selectedManagementIds,
+      result,
+    ],
+  );
+
+  const userTurnsCount = useMemo(
+    () => caseChatMessages.filter((m) => m.role === 'user').length,
+    [caseChatMessages],
+  );
 
   const scored = step === 5 && result !== null;
   const hasProgress =
@@ -157,14 +219,23 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
     });
   }, [disablePrevention, leaveNow, runExitFlow]);
 
-  // Hardware back: step backwards through the case; confirm exit only at step 1.
+  const goToStep = useCallback((next: Step) => {
+    setStep(next);
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
+  }, []);
+
+  // Hardware back: close Pulse Consult overlay first, then step backwards; confirm exit only at step 1.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (consultOpen) {
+        haptics.tap();
+        setConsultOpen(false);
+        return true;
+      }
       if (step === 5) return false; // summary: allow normal navigation
       if (step > 1) {
         haptics.tap();
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-        setStep((s) => (s > 1 ? ((s - 1) as Step) : s));
+        goToStep((step - 1) as Step);
         return true;
       }
       if (hasProgress) {
@@ -174,12 +245,7 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
       return false;
     });
     return () => sub.remove();
-  }, [confirmExit, hasProgress, step]);
-
-  const goToStep = useCallback((next: Step) => {
-    setStep(next);
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
-  }, []);
+  }, [confirmExit, consultOpen, goToStep, hasProgress, step]);
 
   const handleHeaderBack = useCallback(() => {
     if (step > 1 && step < 5) {
@@ -201,6 +267,82 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
     setOrderedIds((prev) => (prev.includes(testId) ? prev : [...prev, testId]));
   }, []);
 
+  const handleToggleRevealReport = useCallback((testId: string) => {
+    setRevealedReports((prev) => ({ ...prev, [testId]: !prev[testId] }));
+  }, []);
+
+  const handleSendCaseQuestion = useCallback(
+    async (text: string): Promise<void> => {
+      const trimmed = text.trim();
+      if (!trimmed || consultLoading) return;
+
+      haptics.press();
+      const gen = consultGenRef.current;
+      const historyBefore = caseChatMessages;
+      const userMsg: ChatMessage = {
+        id: createChatId('case-user'),
+        role: 'user',
+        content: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+
+      setCaseChatMessages((prev) => [...prev, userMsg].slice(-MAX_CHAT_MESSAGES));
+      setConsultLoading(true);
+      setConsultLoadingStatus('Searching PubMed & Europe PMC…');
+
+      try {
+        const assistantMsg = await askMedicalAssistant({
+          question: trimmed,
+          history: historyBefore,
+          allCases,
+          settings: aiChatSettings,
+          caseContext,
+          onStatus: (status) => {
+            if (mountedRef.current && consultGenRef.current === gen) {
+              setConsultLoadingStatus(status);
+            }
+          },
+        });
+        if (!mountedRef.current || consultGenRef.current !== gen) return;
+        setCaseChatMessages((prev) => [...prev, assistantMsg].slice(-MAX_CHAT_MESSAGES));
+        if (assistantMsg.mode === 'no_evidence' || assistantMsg.mode === 'error') {
+          haptics.tap();
+        } else {
+          haptics.success();
+        }
+      } catch {
+        if (!mountedRef.current || consultGenRef.current !== gen) return;
+        setCaseChatMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: createChatId('case-err'),
+              role: 'assistant' as const,
+              createdAt: new Date().toISOString(),
+              mode: 'error' as const,
+              providerLabel: 'Verified Source Guard',
+              sources: [],
+              content:
+                '**Could Not Complete Evidence Lookup**\n\nAn unexpected error occurred while contacting verified medical literature services. Please check your connection and try again.',
+            },
+          ].slice(-MAX_CHAT_MESSAGES),
+        );
+        haptics.error();
+      } finally {
+        if (mountedRef.current && consultGenRef.current === gen) {
+          setConsultLoading(false);
+        }
+      }
+    },
+    [aiChatSettings, allCases, caseChatMessages, caseContext, consultLoading],
+  );
+
+  const handleClearCaseChat = useCallback(() => {
+    consultGenRef.current += 1;
+    setCaseChatMessages([]);
+    setConsultLoading(false);
+  }, []);
+
   const handleSelectDiagnosis = useCallback((id: string) => {
     setSelectedDiagnosisId(id);
   }, []);
@@ -214,12 +356,17 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
   }, []);
 
   const resetSession = useCallback(() => {
+    consultGenRef.current += 1;
     setStep(1);
     setOrderedIds([]);
+    setRevealedReports({});
     setSelectedDiagnosisId(null);
     setSelectedComorbidityIds([]);
     setSelectedManagementIds([]);
     setResult(null);
+    setConsultOpen(false);
+    setCaseChatMessages([]);
+    setConsultLoading(false);
     setAllowLeave(false);
     setAttemptSeq((n) => n + 1);
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
@@ -268,7 +415,7 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
       goToStep(2);
     };
   } else if (step === 2) {
-    ctaLabel = orderedIds.length === 0 ? 'Order at least 1 test' : `Diagnose (${orderedIds.length} ordered)`;
+    ctaLabel = orderedIds.length === 0 ? 'Order a test first' : `Diagnose (${orderedIds.length} ordered)`;
     ctaIcon = 'arrow-forward';
     ctaDisabled = orderedIds.length === 0;
     onCta = () => {
@@ -284,7 +431,7 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
       goToStep(4);
     };
   } else if (step === 4) {
-    ctaLabel = selectedManagementIds.length === 0 ? 'Select at least 1 action' : 'Submit & Review Score';
+    ctaLabel = selectedManagementIds.length === 0 ? 'Select an action' : 'Submit & Review';
     ctaIcon = 'checkmark-circle-outline';
     ctaDisabled = selectedManagementIds.length === 0;
     onCta = handleSubmit;
@@ -366,6 +513,8 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
             investigations={caseData.investigations}
             orderedIds={orderedIds}
             onOrder={handleOrder}
+            revealedReports={revealedReports}
+            onToggleRevealReport={handleToggleRevealReport}
           />
         ) : null}
 
@@ -420,27 +569,72 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
         <Pressable
           onPress={() => {
             haptics.tap();
+            setConsultOpen(false);
             setChartOpen(true);
           }}
           accessibilityRole="button"
           accessibilityLabel="View patient chart"
           style={({ pressed }) => [
-            styles.chartButton,
+            styles.toolTile,
             { backgroundColor: colors.surfaceAlt, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
           ]}
         >
-          <Ionicons name="clipboard-outline" size={19} color={colors.primary} />
-          <AppText variant="smallStrong" color={colors.primary} style={{ marginLeft: 6 }}>
+          <Ionicons name="clipboard-outline" size={18} color={colors.primary} />
+          <AppText variant="caption" color={colors.primary} style={styles.toolLabel} numberOfLines={1}>
             Chart
           </AppText>
         </Pressable>
+
+        <Pressable
+          onPress={() => {
+            haptics.tap();
+            setChartOpen(false);
+            setConsultOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Open Pulse Consult companion"
+          style={({ pressed }) => [
+            styles.toolTile,
+            {
+              backgroundColor: caseChatMessages.length > 0 ? colors.primarySoft : colors.surfaceAlt,
+              borderColor: caseChatMessages.length > 0 ? colors.primary : colors.border,
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}
+        >
+          {consultLoading ? (
+            <ActivityIndicator size="small" color={colors.primary} style={{ transform: [{ scale: 0.78 }] }} />
+          ) : (
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={18}
+              color={caseChatMessages.length > 0 ? colors.primarySoftText : colors.primary}
+            />
+          )}
+          <AppText
+            variant="caption"
+            color={caseChatMessages.length > 0 ? colors.primarySoftText : colors.primary}
+            style={styles.toolLabel}
+            numberOfLines={1}
+          >
+            Consult
+          </AppText>
+          {userTurnsCount > 0 && !consultLoading ? (
+            <View style={[styles.toolBadge, { backgroundColor: colors.primary }]}>
+              <AppText variant="caption" color={colors.onPrimary} style={styles.toolBadgeText}>
+                {userTurnsCount > 9 ? '9+' : userTurnsCount}
+              </AppText>
+            </View>
+          ) : null}
+        </Pressable>
+
         <Button
           label={ctaLabel}
           iconRight={ctaIcon}
           onPress={onCta}
           disabled={ctaDisabled}
           size="md"
-          style={{ flex: 1 }}
+          style={{ flex: 1, paddingHorizontal: spacing.md }}
           haptic={false}
         />
       </View>
@@ -450,6 +644,17 @@ function CaseSession({ caseData }: { caseData: ClinicalCase }): React.JSX.Elemen
         onClose={() => setChartOpen(false)}
         title={`${caseData.title} · ${caseData.isFollowUp ? 'Follow-Up' : caseData.specialty}`}
         brief={caseData.brief}
+      />
+
+      <CaseConsultDrawer
+        visible={consultOpen}
+        onClose={() => setConsultOpen(false)}
+        caseContext={caseContext}
+        messages={caseChatMessages}
+        loading={consultLoading}
+        loadingStatus={consultLoadingStatus}
+        onSend={handleSendCaseQuestion}
+        onClear={handleClearCaseChat}
       />
     </View>
   );
@@ -487,13 +692,34 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  chartButton: {
+  toolTile: {
+    width: 56,
     height: 48,
-    paddingHorizontal: spacing.md,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 1,
+  },
+  toolLabel: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '700',
+  },
+  toolBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  toolBadgeText: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '800',
   },
 });

@@ -16,6 +16,8 @@ interface SourceDetailSheetProps {
   activeIndex: number;
   onSelectIndex: (index: number) => void;
   onClose: () => void;
+  /** Hides in-app case navigation so mid-case consults never leave the active case. */
+  disableCaseNavigation?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export function SourceDetailSheet({
   activeIndex,
   onSelectIndex,
   onClose,
+  disableCaseNavigation = false,
 }: SourceDetailSheetProps): React.JSX.Element {
   const { colors } = useTheme();
   const router = useRouter();
@@ -69,21 +72,23 @@ export function SourceDetailSheet({
       footer={
         active ? (
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              label={active.sourceType === 'guideline_bank' ? 'Open Case in App' : 'Open on PubMed'}
-              icon={active.sourceType === 'guideline_bank' ? 'medical-outline' : 'open-outline'}
-              size="sm"
-              onPress={() => {
-                void handleOpenSource();
-              }}
-              style={{ flex: 1 }}
-            />
+            {!(disableCaseNavigation && active.sourceType === 'guideline_bank') ? (
+              <Button
+                label={active.sourceType === 'guideline_bank' ? 'Open Case in App' : 'Open on PubMed'}
+                icon={active.sourceType === 'guideline_bank' ? 'medical-outline' : 'open-outline'}
+                size="sm"
+                onPress={() => {
+                  void handleOpenSource();
+                }}
+                style={{ flex: 1 }}
+              />
+            ) : null}
             <Button
               label={copied ? 'Copied' : 'Copy'}
               icon={copied ? 'checkmark' : 'copy-outline'}
               variant="outline"
               size="sm"
-              fullWidth={false}
+              fullWidth={disableCaseNavigation && active.sourceType === 'guideline_bank'}
               onPress={() => {
                 void handleCopyCitation();
               }}

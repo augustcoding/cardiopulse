@@ -104,14 +104,14 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Zero Answer-Clueing Across All 29 Cases**: Every clinical decision, investigation order, diagnosis option, and comorbidity now reads like a clean EMR order or clinical entity (no more embedded cutoffs like *"only if SpO₂ < 90%"* or *"if SBP > 90"*, no `detail`/`sublabel` leaks during quizzes). You decide using the patient's actual vitals, labs, and imaging, and get full guideline thresholds & rationales in the Step 5 Review
-            - **Separate Oxygen & Monitoring Decision in Anterior STEMI**: Supplemental oxygen (`unnecessary` at SpO₂ 94%) is now its own realistic clinical choice alongside IV access & continuous cardiac monitoring (`essential`)
+            - **Pulse Consult Case Companion**: Pulse Consult now follows you across all 5 steps of every clinical case via a persistent **Consult** button beside **Chart**. Ask about unfamiliar medical terms, discuss ordered results, or brainstorm ideas with verified PubMed / Europe PMC sources — with strict **No-Spoiler Tutor** protection during Steps 1–4 (hides diagnoses, un-ordered tests, and unrevealed image reports) and full **Case Debrief** mode at Step 5
+            - **Zero Answer-Clueing Across All 29 Cases**: Every clinical decision, investigation order, diagnosis option, and comorbidity reads like a clean EMR order or clinical entity with full guideline thresholds & rationales in Step 5 Review
             - **Pulse Consult Model Dropdown Picker**: Curated presets + one-tap **Fetch live models** from your provider API key
             - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline with the Interpret-First dark lightbox viewer
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads
-            - **20 built-in peer-reviewed clinical cases** across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending) + **5 playable follow-up visits** (25 built-in cases total)
+            - **20 built-in peer-reviewed clinical cases** across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending) + **6 playable follow-up visits** (26 built-in cases total)
             - Diagnostic stewardship scoring, spaced-repetition flashcards, MCQ drill mode, custom study modules, ranks, 20 trophies, offline weekly league, and runtime JSON case importer
           files: ${{ steps.apk.outputs.apk_name }}
           make_latest: true

@@ -32,16 +32,24 @@ export interface InvestigationsStepProps {
   investigations: Investigation[];
   orderedIds: string[];
   onOrder: (id: string) => void;
+  revealedReports: Record<string, boolean>;
+  onToggleRevealReport: (id: string) => void;
 }
 
-export function InvestigationsStep({ caseId, investigations, orderedIds, onOrder }: InvestigationsStepProps): React.JSX.Element {
+export function InvestigationsStep({
+  caseId,
+  investigations,
+  orderedIds,
+  onOrder,
+  revealedReports,
+  onToggleRevealReport,
+}: InvestigationsStepProps): React.JSX.Element {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('All');
-  const [revealedReports, setRevealedReports] = useState<Record<string, boolean>>({});
 
   const toggleReport = (id: string): void => {
-    setRevealedReports((prev) => ({ ...prev, [id]: !prev[id] }));
+    onToggleRevealReport(id);
   };
 
   const byId = useMemo(() => new Map(investigations.map((t) => [t.id, t])), [investigations]);

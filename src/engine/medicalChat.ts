@@ -1,5 +1,6 @@
 import type { ClinicalCase } from '@/types/case';
-import type { AiChatSettings, AiProvider, ChatMessage, EvidenceSource } from '@/types/chat';
+import type { AiChatSettings, AiProvider, CaseConsultContext, ChatMessage, EvidenceSource } from '@/types/chat';
+import { buildCaseContextPromptBlock, buildCaseEvidenceAnchor } from '@/engine/caseConsult';
 import {
   buildVerifiedEvidenceAnswer,
   extractCitedIndices,
@@ -604,6 +605,30 @@ STRICT VERIFIED-SOURCE RULES (NON-NEGOTIABLE):
    - Follow with short structured sections using bold headers (**Workup & Diagnosis**, **Management**, **Key Cautions** — include only sections supported by the sources) and concise bullet points ("- ...").
    - Keep tone objective, precise, and clinician-grade.`;
 
+export function buildCaseCompanionSystemPrompt(caseContext: CaseConsultContext): string {
+  if (caseContext.stage === 'review') {
+    return (
+      `${STRICT_VERIFIED_SYSTEM_PROMPT}\n\n` +
+      `COMPLETED CASE DEBRIEF RULES:\n` +
+      `- The learner has completed and scored this clinical case (Step 5/5 · Review).\n` +
+      `- You may freely discuss the confirmed diagnosis, why specific tests or management actions were appropriate, unnecessary, or harmful, and deeper guideline rationale.\n` +
+      `- Cite [1]..[N] strictly for all clinical facts, statistics, and guideline thresholds.`
+    );
+  }
+
+  return (
+    `${STRICT_VERIFIED_SYSTEM_PROMPT}\n\n` +
+    `ACTIVE CASE COMPANION (NO-SPOILER TUTOR) RULES:\n` +
+    `- You are accompanying a clinician actively working through Step ${caseContext.step} of 5 (${caseContext.stepName}).\n` +
+    `- The Visible Case Snapshot shows ONLY the patient chart data and test results unlocked so far.\n` +
+    `- NEVER reveal, declare, or strongly confirm a definitive final diagnosis for this case.\n` +
+    `- NEVER tell the learner which quiz options or checkboxes to select.\n` +
+    `- NEVER invent or infer unseen test results or unrevealed imaging reports.\n` +
+    `- When asked to define a term, physical sign, lab value, or pathophysiologic concept: explain it clearly and concisely using the numbered verified sources [1]..[N].\n` +
+    `- When asked to brainstorm differentials, workup, or management ideas: act as a supportive Socratic attending — help them weigh possibilities, compare mechanisms, highlight clinical safety considerations grounded in [1]..[N], and finish with 1–2 brief guiding questions so they make the final clinical call themselves.`
+  );
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -645,12 +670,16 @@ async function callGeminiSynthesis(
   history: readonly ChatMessage[],
   settings: AiChatSettings,
   fetcher: FetchLike,
+  caseContext?: CaseConsultContext,
 ): Promise<string> {
   const model = resolveModelName(settings);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey.trim())}`;
 
+  const systemPrompt = caseContext ? buildCaseCompanionSystemPrompt(caseContext) : STRICT_VERIFIED_SYSTEM_PROMPT;
+  const caseBlock = caseContext ? `${buildCaseContextPromptBlock(caseContext)}\n\n` : '';
   const prior = buildConversationContext(history);
   const userPrompt =
+    caseBlock +
     (prior ? `Recent conversation context:\n${prior}\n\n` : '') +
     `VERIFIED EVIDENCE CONTEXT (${sources.length} peer-reviewed sources):\n\n` +
     `${formatEvidenceContext(sources)}\n\n` +
@@ -659,7 +688,7 @@ async function callGeminiSynthesis(
 
   const res = await postJsonWithTimeout(fetcher, url, {}, {
     systemInstruction: {
-      parts: [{ text: STRICT_VERIFIED_SYSTEM_PROMPT }],
+      parts: [{ text: systemPrompt }],
     },
     contents: [
       {
@@ -708,6 +737,7 @@ async function callOpenAiCompatibleSynthesis(
   history: readonly ChatMessage[],
   settings: AiChatSettings,
   fetcher: FetchLike,
+  caseContext?: CaseConsultContext,
 ): Promise<string> {
   const meta = getProviderMeta(settings.provider);
   const endpoint = settings.provider === 'custom' ? settings.customEndpoint.trim() : (meta.endpointUrl ?? '');
@@ -716,8 +746,11 @@ async function callOpenAiCompatibleSynthesis(
   }
 
   const model = resolveModelName(settings);
+  const systemPrompt = caseContext ? buildCaseCompanionSystemPrompt(caseContext) : STRICT_VERIFIED_SYSTEM_PROMPT;
+  const caseBlock = caseContext ? `${buildCaseContextPromptBlock(caseContext)}\n\n` : '';
   const prior = buildConversationContext(history);
   const userPrompt =
+    caseBlock +
     (prior ? `Recent conversation context:\n${prior}\n\n` : '') +
     `VERIFIED EVIDENCE CONTEXT (${sources.length} peer-reviewed sources):\n\n` +
     `${formatEvidenceContext(sources)}\n\n` +
@@ -738,7 +771,7 @@ async function callOpenAiCompatibleSynthesis(
     temperature: 0.15,
     max_tokens: 1200,
     messages: [
-      { role: 'system', content: STRICT_VERIFIED_SYSTEM_PROMPT },
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
   });
@@ -771,6 +804,7 @@ export interface AskMedicalAssistantParams {
   history: readonly ChatMessage[];
   allCases: readonly ClinicalCase[];
   settings: AiChatSettings;
+  caseContext?: CaseConsultContext;
   onStatus?: (status: string) => void;
   fetcher?: FetchLike;
 }
@@ -787,6 +821,7 @@ export async function askMedicalAssistant({
   history,
   allCases,
   settings,
+  caseContext,
   onStatus,
   fetcher = fetch,
 }: AskMedicalAssistantParams): Promise<ChatMessage> {
@@ -795,7 +830,18 @@ export async function askMedicalAssistant({
 
   onStatus?.('Searching PubMed & Europe PMC…');
   const lastUserTurn = [...history].reverse().find((m) => m.role === 'user')?.content;
-  const retrieval = await retrieveVerifiedEvidence(question, allCases, fetcher, lastUserTurn);
+  const retrieval = await retrieveVerifiedEvidence(
+    question,
+    allCases,
+    fetcher,
+    lastUserTurn,
+    caseContext
+      ? {
+          caseFallbackContext: buildCaseEvidenceAnchor(caseContext),
+          excludeCaseIds: caseContext.excludeCaseIds,
+        }
+      : undefined,
+  );
   const sources = retrieval.sources;
 
   if (sources.length === 0) {
@@ -836,8 +882,8 @@ export async function askMedicalAssistant({
     try {
       const rawAnswer =
         settings.provider === 'gemini'
-          ? await callGeminiSynthesis(question, sources, history, settings, fetcher)
-          : await callOpenAiCompatibleSynthesis(question, sources, history, settings, fetcher);
+          ? await callGeminiSynthesis(question, sources, history, settings, fetcher, caseContext)
+          : await callOpenAiCompatibleSynthesis(question, sources, history, settings, fetcher, caseContext);
 
       const sanitized = sanitizeCitations(rawAnswer, sources.length);
       const citedIndices = extractCitedIndices(sanitized, sources.length);
