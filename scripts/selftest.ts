@@ -5,6 +5,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SEED_CASES, SEED_ALL_CASES } from '../src/data/seedCases';
+import { CLINICAL_IMAGE_FILES } from '../src/data/clinicalImageManifest';
 import { EXAMPLE_CUSTOM_CASE } from '../src/data/exampleCase';
 import { parseCasesJson, validateCases } from '../src/engine/caseValidator';
 import {
@@ -643,6 +644,73 @@ async function runAsyncConsultTests(): Promise<void> {
   eq('Zero-evidence guard triggers no_evidence mode', refusalMsg.mode, 'no_evidence');
   eq('Zero-evidence guard attaches 0 sources', refusalMsg.sources?.length ?? 0, 0);
 }
+
+// ============================================================ Clinical images integrity & validator
+const imgDir = path.resolve(process.cwd(), 'assets', 'clinical-images');
+const referencedAssetKeys = new Set<string>();
+const referencedModalities = new Set<string>();
+for (const c of SEED_ALL_CASES) {
+  for (const inv of c.investigations) {
+    if (!inv.image) continue;
+    referencedModalities.add(inv.image.modality);
+    if (inv.image.assetKey) {
+      const key = inv.image.assetKey;
+      check(
+        `image assetKey "${key}" exists in manifest`,
+        key in CLINICAL_IMAGE_FILES,
+      );
+      if (key in CLINICAL_IMAGE_FILES) {
+        const fileName = CLINICAL_IMAGE_FILES[key as keyof typeof CLINICAL_IMAGE_FILES];
+        const fullPath = path.join(imgDir, fileName);
+        check(`image file exists on disk: ${fileName}`, fs.existsSync(fullPath));
+      }
+      referencedAssetKeys.add(key);
+    }
+  }
+}
+check('at least 18 unique bundled clinical images used in seed bank', referencedAssetKeys.size >= 18, `got ${referencedAssetKeys.size}`);
+for (const mod of ['X-Ray', 'ECG', 'CT', 'Ultrasound', 'Echo', 'Endoscopy'] as const) {
+  check(`seed bank covers image modality ${mod}`, referencedModalities.has(mod));
+}
+
+// scoring preserves image on testOutcomes
+const stemiEval = evaluateCase(stemi, perfectAnswers(stemi));
+const ecgOutcome = stemiEval.testOutcomes.find((t) => t.id === 'stemi-ecg');
+check('evaluateCase forwards image onto testOutcomes', ecgOutcome?.image?.assetKey === 'stemi-anterior-ecg');
+
+// validator checks image object rules
+const validImgCase = clone(EXAMPLE_CUSTOM_CASE) as unknown as Record<string, unknown>;
+validImgCase.id = 'img-valid-case';
+(validImgCase.investigations as Record<string, unknown>[])[0]!.image = {
+  url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/HyperK2014.JPG/1280px-HyperK2014.JPG',
+  modality: 'ECG',
+  view: '12-lead ECG',
+  attribution: 'James Heilman, MD (CC BY-SA 4.0)',
+};
+check('validator accepts valid remote url image', validateCases([validImgCase], ids).ok);
+
+const badImgModality = clone(validImgCase);
+badImgModality.id = 'img-bad-mod';
+(badImgModality.investigations as Record<string, unknown>[])[0]!.image = {
+  url: 'https://example.com/xray.png',
+  modality: 'Telepathy',
+};
+check('validator rejects invalid image modality', !validateCases([badImgModality], ids).ok);
+
+const badImgEmpty = clone(validImgCase);
+badImgEmpty.id = 'img-missing-src';
+(badImgEmpty.investigations as Record<string, unknown>[])[0]!.image = {
+  modality: 'X-Ray',
+};
+check('validator rejects image without assetKey or url', !validateCases([badImgEmpty], ids).ok);
+
+const badImgJsUrl = clone(validImgCase);
+badImgJsUrl.id = 'img-bad-url';
+(badImgJsUrl.investigations as Record<string, unknown>[])[0]!.image = {
+  url: 'javascript:alert(1)',
+  modality: 'CT',
+};
+check('validator rejects non-http image url', !validateCases([badImgJsUrl], ids).ok);
 
 void runAsyncConsultTests().then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);

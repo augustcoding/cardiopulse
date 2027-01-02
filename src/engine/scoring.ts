@@ -91,6 +91,7 @@ export function evaluateCase(c: ClinicalCase, answers: CaseAnswers): CaseEvaluat
     ordered: orderedSet.has(t.id),
     result: t.result,
     rationale: t.rationale,
+    ...(t.image ? { image: t.image } : {}),
   }));
 
   const countTier = (tier: ValueTier): { total: number; hit: number } => {

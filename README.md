@@ -15,7 +15,7 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 - **Mastery** — searchable case bank filtered by specialty, difficulty tier and status (not attempted / mastered / needs review).
 - **Case Player** (`/case/[id]`) — 5-step engine:
   1. Patient Brief with structured vitals (abnormal highlighted), exam findings and a collapsible **Mentor Insight**.
-  2. Order Investigations with live results and diagnostic-stewardship scoring.
+  2. Order Investigations with live results, diagnostic-stewardship scoring, and **interactive clinical imaging** (offline-bundled open-license **X-Rays, 12-lead ECGs, CTs, ultrasounds, echocardiograms & endoscopy** inside a dark zoomable lightbox where the official report stays hidden until you tap **Reveal Official Report** so you interpret the film first).
   3. Diagnosis (primary differential + optional comorbidities/secondary findings).
   4. Management (multi-select, including contraindicated traps).
   5. Score & Structured Learning Summary: animated 0–100 score, XP/coins, trophy toasts, tabbed Explanation (per-test and

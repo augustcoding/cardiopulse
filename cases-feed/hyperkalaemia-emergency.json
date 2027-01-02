@@ -42,7 +42,15 @@
       "category": "Bedside",
       "value": "essential",
       "result": "Sinus bradycardia at 46 bpm, tall peaked (tented) T waves in V2–V5, PR interval 240 ms, flattened P waves, and widened QRS complex (148 ms).",
-      "rationale": "Widened QRS with peaked T waves and bradycardia signals imminent sine-wave progression and ventricular fibrillation/asystole—mandating immediate IV calcium without waiting for laboratory confirmation."
+      "rationale": "Widened QRS with peaked T waves and bradycardia signals imminent sine-wave progression and ventricular fibrillation/asystole—mandating immediate IV calcium without waiting for laboratory confirmation.",
+      "image": {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/HyperK2014.JPG/1280px-HyperK2014.JPG",
+        "modality": "ECG",
+        "view": "12-lead ECG · 25 mm/s (peaked T waves)",
+        "attribution": "James Heilman, MD · Wikimedia Commons (CC BY-SA 4.0)",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:HyperK2014.JPG",
+        "hideReportInitially": true
+      }
     },
     {
       "id": "hk-vbg",

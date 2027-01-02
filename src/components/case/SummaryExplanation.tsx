@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Card, IconBadge, Pill, type IoniconName, type PillTone } from '@/components/ui';
+import { resolveClinicalImageSource } from '@/data/clinicalImages';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
-import type { ClinicalCase } from '@/types/case';
+import type { ClinicalCase, InvestigationImage } from '@/types/case';
 import type { CaseResult, ComorbidityOutcome, ManagementOutcome, TestOutcome } from '@/types/progress';
+import { haptics } from '@/utils/haptics';
+import { ClinicalImageModal } from './ClinicalImageViewer';
 
 interface FeedbackVisual {
   icon: IoniconName;
@@ -75,14 +78,20 @@ function FeedbackRow({
   subtitle,
   visual,
   rationale,
+  image,
+  onInspectImage,
 }: {
   title: string;
   subtitle?: string;
   visual: FeedbackVisual;
   rationale: string;
+  image?: InvestigationImage;
+  onInspectImage?: () => void;
 }): React.JSX.Element {
   const { colors } = useTheme();
   const color = toneColor(visual.tone, colors);
+  const thumbSource = image ? resolveClinicalImageSource(image) : null;
+
   return (
     <View style={[styles.row, { backgroundColor: colors.surfaceAlt }]}>
       <View style={styles.rowHeader}>
@@ -98,6 +107,29 @@ function FeedbackRow({
       </View>
       <View style={{ marginTop: spacing.xs, marginLeft: 27 }}>
         <Pill label={visual.tag} tone={visual.tone} />
+        {image && thumbSource && onInspectImage ? (
+          <Pressable
+            onPress={() => {
+              haptics.tap();
+              onInspectImage();
+            }}
+            style={({ pressed }) => [
+              styles.thumbRow,
+              { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Image source={thumbSource} resizeMode="cover" style={styles.thumbImg} />
+            <View style={{ flex: 1, marginLeft: spacing.sm }}>
+              <AppText variant="smallStrong" color={colors.primary}>
+                Inspect {image.modality} film
+              </AppText>
+              <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
+                {image.view ?? image.attribution}
+              </AppText>
+            </View>
+            <Ionicons name="expand-outline" size={16} color={colors.primary} />
+          </Pressable>
+        ) : null}
         <AppText variant="small" color={colors.textSecondary} style={{ marginTop: 6 }}>
           {rationale}
         </AppText>
@@ -114,6 +146,7 @@ export interface SummaryExplanationProps {
 export function SummaryExplanation({ caseData, result }: SummaryExplanationProps): React.JSX.Element {
   const { colors } = useTheme();
   const { breakdown } = result;
+  const [inspecting, setInspecting] = useState<{ title: string; image: InvestigationImage; report: string } | null>(null);
 
   const selectedDxLabel = caseData.differentials.find((d) => d.id === breakdown.diagnosis.selectedDiagnosisId)?.label ?? 'No diagnosis selected';
   const correctDxLabel = caseData.differentials.find((d) => d.id === caseData.correctDiagnosisId)?.label ?? '';
@@ -195,7 +228,19 @@ export function SummaryExplanation({ caseData, result }: SummaryExplanationProps
         </AppText>
         <View style={{ gap: spacing.sm }}>
           {sortedTests.map((t) => (
-            <FeedbackRow key={t.id} title={t.name} subtitle={`${t.category} · ${t.result}`} visual={testVisual(t)} rationale={t.rationale} />
+            <FeedbackRow
+              key={t.id}
+              title={t.name}
+              subtitle={`${t.category} · ${t.result}`}
+              visual={testVisual(t)}
+              rationale={t.rationale}
+              {...(t.image
+                ? {
+                    image: t.image,
+                    onInspectImage: () => setInspecting({ title: t.name, image: t.image!, report: t.result }),
+                  }
+                : {})}
+            />
           ))}
         </View>
       </View>
@@ -226,6 +271,15 @@ export function SummaryExplanation({ caseData, result }: SummaryExplanationProps
           </View>
         </View>
       ) : null}
+
+      <ClinicalImageModal
+        visible={inspecting !== null}
+        image={inspecting?.image ?? null}
+        title={inspecting?.title ?? ''}
+        report={inspecting?.report}
+        reportRevealed
+        onClose={() => setInspecting(null)}
+      />
     </View>
   );
 }
@@ -243,5 +297,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
     marginTop: spacing.md,
+  },
+  thumbRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    padding: spacing.xs + 2,
+    paddingRight: spacing.md,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  thumbImg: {
+    width: 60,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: '#05080F',
   },
 });

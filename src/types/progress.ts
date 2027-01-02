@@ -1,4 +1,4 @@
-import type { CaseAnswers, TestCategory, ValueTier } from './case';
+import type { CaseAnswers, InvestigationImage, TestCategory, ValueTier } from './case';
 import type { AiChatSettings } from './chat';
 
 export type Grade = 'distinction' | 'strong' | 'developing' | 'needs_review';
@@ -11,6 +11,7 @@ export interface TestOutcome {
   ordered: boolean;
   result: string;
   rationale: string;
+  image?: InvestigationImage;
 }
 
 export interface ManagementOutcome {

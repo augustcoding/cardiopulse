@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, Chip, IconBadge, Pill, TextField, type IoniconName } from '@/components/ui';
+import { AppText, Button, Card, Chip, IconBadge, Pill, TextField, type IoniconName } from '@/components/ui';
 import { TEST_CATEGORIES, type Investigation, type TestCategory } from '@/types/case';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
 import { shuffleWithSeed } from '@/utils/random';
+import { ClinicalImageCard } from './ClinicalImageViewer';
 import { SectionCard } from './SectionCard';
 
 export const CATEGORY_ICON: Record<TestCategory, IoniconName> = {
@@ -37,6 +38,11 @@ export function InvestigationsStep({ caseId, investigations, orderedIds, onOrder
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('All');
+  const [revealedReports, setRevealedReports] = useState<Record<string, boolean>>({});
+
+  const toggleReport = (id: string): void => {
+    setRevealedReports((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const byId = useMemo(() => new Map(investigations.map((t) => [t.id, t])), [investigations]);
   const ordered = useMemo(
@@ -85,25 +91,95 @@ export function InvestigationsStep({ caseId, investigations, orderedIds, onOrder
         <SectionCard
           icon="document-text-outline"
           title={`Results (${ordered.length})`}
-          subtitle="Revealed as you order — interpretation comes in the summary"
+          subtitle="Interpret imaging/ECG films yourself before revealing the official report"
         >
           <View style={{ gap: spacing.sm }}>
-            {ordered.map((t, index) => (
-              <View key={t.id} style={[styles.resultCard, { backgroundColor: colors.surfaceAlt, borderLeftColor: colors.primary }]}>
-                <View style={styles.resultHeader}>
-                  <View style={styles.resultTitleRow}>
-                    <Ionicons name={CATEGORY_ICON[t.category]} size={15} color={colors.primary} />
-                    <AppText variant="bodyStrong" style={{ flex: 1, marginLeft: 6 }}>
-                      {t.name}
-                    </AppText>
+            {ordered.map((t, index) => {
+              const hasImage = Boolean(t.image);
+              const hideInitially = hasImage && t.image?.hideReportInitially !== false;
+              const isRevealed = !hideInitially || revealedReports[t.id] === true;
+
+              return (
+                <View key={t.id} style={[styles.resultCard, { backgroundColor: colors.surfaceAlt, borderLeftColor: colors.primary }]}>
+                  <View style={styles.resultHeader}>
+                    <View style={styles.resultTitleRow}>
+                      <Ionicons name={CATEGORY_ICON[t.category]} size={15} color={colors.primary} />
+                      <AppText variant="bodyStrong" style={{ flex: 1, marginLeft: 6 }}>
+                        {t.name}
+                      </AppText>
+                    </View>
+                    <Pill label={`#${index + 1}`} tone="primary" />
                   </View>
-                  <Pill label={`#${index + 1}`} tone="primary" />
+
+                  {t.image ? (
+                    <>
+                      <ClinicalImageCard
+                        image={t.image}
+                        title={t.name}
+                        report={t.result}
+                        reportRevealed={isRevealed}
+                        onToggleReport={() => toggleReport(t.id)}
+                      />
+
+                      {isRevealed ? (
+                        <View style={[styles.revealedReportBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <AppText variant="label" color={colors.primary}>
+                              Official Report
+                            </AppText>
+                            {hideInitially ? (
+                              <Pressable
+                                onPress={() => {
+                                  haptics.tap();
+                                  toggleReport(t.id);
+                                }}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                              >
+                                <Ionicons name="eye-off-outline" size={14} color={colors.textMuted} />
+                                <AppText variant="caption" color={colors.textMuted} style={{ fontWeight: '700' }}>
+                                  Hide
+                                </AppText>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          <AppText variant="body" color={colors.textSecondary}>
+                            {t.result}
+                          </AppText>
+                        </View>
+                      ) : (
+                        <View style={[styles.interpretBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+                            <Ionicons name="eye-outline" size={18} color={colors.primary} style={{ marginTop: 1 }} />
+                            <View style={{ flex: 1 }}>
+                              <AppText variant="smallStrong">Interpret the {t.image.modality} yourself first</AppText>
+                              <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: 2 }}>
+                                Tap the image to zoom in and read the key findings before checking the official report.
+                              </AppText>
+                            </View>
+                          </View>
+                          <Button
+                            label="Reveal Official Report"
+                            icon="eye-outline"
+                            variant="secondary"
+                            size="sm"
+                            onPress={() => {
+                              haptics.tap();
+                              toggleReport(t.id);
+                            }}
+                            haptic={false}
+                            style={{ marginTop: spacing.sm }}
+                          />
+                        </View>
+                      )}
+                    </>
+                  ) : (
+                    <AppText variant="body" color={colors.textSecondary} style={{ marginTop: 6 }}>
+                      {t.result}
+                    </AppText>
+                  )}
                 </View>
-                <AppText variant="body" color={colors.textSecondary} style={{ marginTop: 6 }}>
-                  {t.result}
-                </AppText>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </SectionCard>
       ) : null}
@@ -194,9 +270,12 @@ export function InvestigationsStep({ caseId, investigations, orderedIds, onOrder
                   <IconBadge name={CATEGORY_ICON[t.category]} size={36} iconSize={18} />
                   <View style={{ flex: 1, marginLeft: spacing.md }}>
                     <AppText variant="bodyStrong">{t.name}</AppText>
-                    <AppText variant="caption" color={colors.textMuted} style={{ marginTop: 1 }}>
-                      {t.category} · tap to order
-                    </AppText>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 }}>
+                      <AppText variant="caption" color={colors.textMuted}>
+                        {t.category} · tap to order
+                      </AppText>
+                      {t.image ? <Pill label={t.image.modality} tone="neutral" icon="image-outline" /> : null}
+                    </View>
                   </View>
                   <Ionicons name="add-circle" size={24} color={colors.primary} />
                 </Pressable>
@@ -244,5 +323,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
+  },
+  interpretBox: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  revealedReportBox: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
 });

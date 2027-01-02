@@ -15,3 +15,20 @@ Drop any valid CardioPulse `.json` case file into this folder on GitHub (either 
 | --- | --- | --- | --- | --- |
 | `hyperosmolar-hhs.json` | Six Days of Thirst and Growing Confusion (HHS) | Endocrinology | Resident | 2024 ADA/EASD Hyperglycemic Crises Consensus Report (*Diabetes Care* 2024) |
 | `hyperkalaemia-emergency.json` | Heavy Legs and a Slow Wide Pulse (Severe Hyperkalaemia) | Emergency | Resident | UK Kidney Association (UKKA) 2023 Clinical Practice Guideline & MHRA 2023 Safety Alert |
+
+## Adding X-ray, ECG, CT or ultrasound images to feed cases
+
+Any investigation inside a `cases-feed/*.json` file can include an optional `"image"` object:
+
+```json
+"image": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/.../image.jpg",
+  "modality": "X-Ray",
+  "view": "PA upright chest radiograph",
+  "attribution": "Author · Wikimedia Commons (CC BY-SA 4.0)",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:...",
+  "hideReportInitially": true
+}
+```
+
+Supported modalities: `X-Ray`, `ECG`, `CT`, `Ultrasound`, `Echo`, `MRI`, `Endoscopy`, `Clinical Photo`. When `hideReportInitially` is `true` (default), the app displays the image first inside a dark zoomable lightbox and hides the official report behind a **Reveal Official Report** button so the learner interprets the film first.

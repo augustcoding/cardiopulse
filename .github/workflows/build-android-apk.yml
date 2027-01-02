@@ -104,9 +104,10 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Pulse Consult — Verified-Source Medical Chatbot** (`Consult` tab): ask clinical questions and receive scannable bedside answers grounded strictly in live peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) plus CardioPulse's verified case bank, with clickable inline citations (`[1]`, `[2]`), expandable Source/PMID detail sheets, and direct PubMed links
-            - **One-Tap Gemini API Key Paste & Free Evidence Mode**: paste your Google Gemini (or Groq / OpenAI / OpenRouter / Custom) API key directly via the prominent **API Key** button in Pulse Consult (or **Profile → Settings**) with one-tap clipboard paste — or use free zero-key Verified Evidence Mode immediately
-            - **In-App Updates & GitHub Case Sync** (`Profile → GitHub Updates & Sync`) with persistent Android release signing so updates install cleanly without losing progress
+            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline across all 8 specialties (anterior STEMI ECG, right pleural effusion CXR, lobar pneumonia CXR, pulmonary oedema CXR, Stanford Type A aortic dissection CT, saddle PE CTPA, hyperkalaemia & AFib ECGs, VSD colour Doppler echo, oesophageal varices endoscopy, gallstones/CBD/appendicitis ultrasounds, hydronephrosis & stroke CTs, soft-tissue gas X-ray)
+            - **Interpret-First Dark Lightbox Viewer**: ordering any imaging or ECG test displays the film first in a dark radiology frame with fullscreen **1× / 2× / 3× zoom & pan**, hiding the official written report behind a **Reveal Official Report** toggle so you practice interpreting studies yourself first
+            - **Remote Image Support for `cases-feed/`**: GitHub-synced cases can attach verified HTTPS image URLs directly inside their `.json` file
+            - **Pulse Consult** (`Consult` tab) with verified PubMed/Europe PMC citations and one-tap Gemini API key paste, plus **In-App Updates & GitHub Case Sync**
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads

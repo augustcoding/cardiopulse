@@ -68,7 +68,15 @@
       "category": "Bedside",
       "value": "essential",
       "result": "Sinus tachycardia at 118 bpm, mild ST-segment flattening and subtle U waves in V3–V4; no acute ST elevation or ischaemic changes.",
-      "rationale": "Mandatory both to screen for silent myocardial infarction as a precipitant of HHS and to detect hypokalaemic repolarisation changes before fluid/insulin therapy."
+      "rationale": "Mandatory both to screen for silent myocardial infarction as a precipitant of HHS and to detect hypokalaemic repolarisation changes before fluid/insulin therapy.",
+      "image": {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/ECG_Sinus_Tachycardia_125_bpm.jpg/1280px-ECG_Sinus_Tachycardia_125_bpm.jpg",
+        "modality": "ECG",
+        "view": "12-lead ECG · 25 mm/s",
+        "attribution": "Ewingdo · Wikimedia Commons (CC BY-SA 4.0)",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:ECG_Sinus_Tachycardia_125_bpm.jpg",
+        "hideReportInitially": true
+      }
     },
     {
       "id": "hhs-ua",
@@ -84,7 +92,15 @@
       "category": "Imaging",
       "value": "helpful",
       "result": "Clear lung fields bilaterally, normal cardiac silhouette, no focal consolidation or pulmonary oedema.",
-      "rationale": "Screens for occult pneumonia as a precipitant and provides a baseline before large-volume crystalloid resuscitation."
+      "rationale": "Screens for occult pneumonia as a precipitant and provides a baseline before large-volume crystalloid resuscitation.",
+      "image": {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Normal_posteroanterior_%28PA%29_chest_radiograph_%28X-ray%29.jpg/1280px-Normal_posteroanterior_%28PA%29_chest_radiograph_%28X-ray%29.jpg",
+        "modality": "X-Ray",
+        "view": "PA upright chest radiograph",
+        "attribution": "Mikael Häggström, MD · Wikimedia Commons (CC0)",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg",
+        "hideReportInitially": true
+      }
     },
     {
       "id": "hhs-ct-head",

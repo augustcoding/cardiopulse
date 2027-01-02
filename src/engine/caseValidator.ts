@@ -1,6 +1,7 @@
 import {
   CASE_SETTINGS,
   DIFFICULTIES,
+  IMAGE_MODALITIES,
   SPECIALTIES,
   TEST_CATEGORIES,
   VALUE_TIERS,
@@ -12,7 +13,9 @@ import {
   type Difficulty,
   type ExamFinding,
   type Flashcard,
+  type ImageModality,
   type Investigation,
+  type InvestigationImage,
   type ManagementOption,
   type Mcq,
   type PatientBrief,
@@ -310,6 +313,50 @@ function validateCaseContent(
     if (id && !VALIDATION_LIMITS.idPattern.test(id)) ctx.err(`${ip}.id`, 'use letters, digits, hyphens or underscores only');
     if (id && invIds.has(id)) ctx.err(`${ip}.id`, `duplicate investigation id "${id}"`);
     invIds.add(id);
+
+    let image: InvestigationImage | undefined;
+    if (io.image !== undefined && io.image !== null) {
+      const imp = `${ip}.image`;
+      const imo = ctx.record(io.image, imp);
+      if (imo) {
+        const assetKey = ctx.optString(imo, 'assetKey', imp, 80);
+        if (assetKey && !VALIDATION_LIMITS.idPattern.test(assetKey)) {
+          ctx.err(`${imp}.assetKey`, 'use letters, digits, hyphens or underscores only');
+        }
+        const url = ctx.optString(imo, 'url', imp, 600);
+        if (url && !/^https?:\/\//i.test(url)) {
+          ctx.err(`${imp}.url`, 'must start with https:// or http://');
+        }
+        if (!assetKey && !url) {
+          ctx.err(imp, 'must specify either "assetKey" (bundled asset) or "url" (https://...)');
+        }
+        const modality = ctx.enumValue(imo, 'modality', imp, IMAGE_MODALITIES) as ImageModality;
+        const view = ctx.optString(imo, 'view', imp, 80);
+        const attribution = ctx.string(imo, 'attribution', imp, {
+          optional: true,
+          fallback: 'Open-license clinical reference',
+          max: 240,
+        });
+        const sourceUrl = ctx.optString(imo, 'sourceUrl', imp, 600);
+        if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
+          ctx.err(`${imp}.sourceUrl`, 'must start with https:// or http://');
+        }
+        let hideReportInitially: boolean | undefined;
+        if (imo.hideReportInitially !== undefined && imo.hideReportInitially !== null) {
+          hideReportInitially = ctx.boolean(imo, 'hideReportInitially', imp, true);
+        }
+        image = {
+          ...(assetKey ? { assetKey } : {}),
+          ...(url ? { url } : {}),
+          modality,
+          ...(view !== undefined ? { view } : {}),
+          attribution,
+          ...(sourceUrl !== undefined ? { sourceUrl } : {}),
+          ...(hideReportInitially !== undefined ? { hideReportInitially } : {}),
+        };
+      }
+    }
+
     investigations.push({
       id,
       name: ctx.string(io, 'name', ip, { max: 120 }),
@@ -317,6 +364,7 @@ function validateCaseContent(
       value: ctx.enumValue(io, 'value', ip, VALUE_TIERS) as ValueTier,
       result: ctx.string(io, 'result', ip, { max: 600 }),
       rationale: ctx.string(io, 'rationale', ip, { min: 10, max: 600 }),
+      ...(image ? { image } : {}),
     });
   });
   if (invRaw.length >= VALIDATION_LIMITS.investigations.min) {

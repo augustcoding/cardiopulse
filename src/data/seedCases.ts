@@ -19,6 +19,7 @@ import { stemiCase } from './cases/stemi';
 import { thyroidStormCase } from './cases/thyroid-storm';
 import { ugiBleedCase } from './cases/ugi-bleed';
 import { urosepsisShockCase } from './cases/urosepsis-shock';
+import { attachSeedImages } from './seedImages';
 
 /**
  * CardioPulse seed case bank — 20 original, peer-reviewed clinical cases
@@ -57,7 +58,7 @@ export const SEED_CASES: ClinicalCase[] = [
   // Surgery (2)
   appendicitisCase,
   necrotisingFasciitisCase,
-];
+].map(attachSeedImages);
 
 /** Flattens root cases and their nested follow-up visits into a single list. */
 export function flattenCases(roots: ClinicalCase[]): ClinicalCase[] {

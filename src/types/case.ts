@@ -29,6 +29,35 @@ export type TestCategory = (typeof TEST_CATEGORIES)[number];
 export const VALUE_TIERS = ['essential', 'helpful', 'unnecessary', 'harmful'] as const;
 export type ValueTier = (typeof VALUE_TIERS)[number];
 
+export const IMAGE_MODALITIES = [
+  'X-Ray',
+  'ECG',
+  'CT',
+  'Ultrasound',
+  'Echo',
+  'MRI',
+  'Endoscopy',
+  'Clinical Photo',
+] as const;
+export type ImageModality = (typeof IMAGE_MODALITIES)[number];
+
+/** Visual study attached to an investigation (bundled assetKey or remote HTTPS url). */
+export interface InvestigationImage {
+  /** Key in `CLINICAL_IMAGE_ASSETS` for offline bundled seed images. */
+  assetKey?: string;
+  /** Remote HTTPS image URL for `cases-feed/` or custom imported JSON cases. */
+  url?: string;
+  modality: ImageModality;
+  /** Optional view/acquisition descriptor (e.g. "PA upright", "12-lead · 25 mm/s", "Axial contrast"). */
+  view?: string;
+  /** Open-license attribution (author, source, license). */
+  attribution: string;
+  /** Optional clickable source page URL (e.g. Wikimedia Commons / Radiopaedia). */
+  sourceUrl?: string;
+  /** Defaults to true: hides the written report initially so the user interprets the image first. */
+  hideReportInitially?: boolean;
+}
+
 export type VitalStatus = 'normal' | 'abnormal' | 'critical';
 
 export interface Vital {
@@ -69,10 +98,12 @@ export interface Investigation {
   name: string;
   category: TestCategory;
   value: ValueTier;
-  /** Realistic result revealed as soon as the test is ordered. */
+  /** Realistic result revealed as soon as the test is ordered (or on demand when `image` is present). */
   result: string;
   /** Teaching rationale shown in the score summary. */
   rationale: string;
+  /** Optional visual study (X-ray, ECG, CT, ultrasound, echo, endoscopy) for interpret-first learning. */
+  image?: InvestigationImage;
 }
 
 export interface DiagnosisOption {
