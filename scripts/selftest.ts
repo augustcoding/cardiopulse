@@ -17,6 +17,13 @@ import {
   parseSemver,
 } from '../src/engine/githubSync';
 import {
+  buildCloudProgressSnapshot,
+  createBlankCaseTemplate,
+  mergeProgressSnapshots,
+  slugifyCaseId,
+  validateAdminCaseDraft,
+} from '../src/engine/cloudSync';
+import {
   buildCaseConsultContext,
   buildCaseContextPromptBlock,
   buildCaseEvidenceAnchor,
@@ -1189,6 +1196,134 @@ for (const s of [1, 2, 3, 4, 5] as const) {
   const qp = getCaseQuickPrompts(ctx);
   eq(`getCaseQuickPrompts step ${s} returns 3 prompts`, qp.length, 3);
   check(`getCaseQuickPrompts step ${s} non-empty`, qp.every((p) => p.tag.trim().length > 0 && p.prompt.trim().length > 0));
+}
+
+// ============================================================ cloudSync & backend migration checks
+const localSnap = buildCloudProgressSnapshot({
+  xp: 240,
+  coins: 80,
+  lifetimeXp: 240,
+  lifetimeCoins: 80,
+  streak: { current: 3, longest: 5, lastActiveDate: '2027-01-02', freezes: 1, freezesUsedTotal: 0, frozenDates: ['2026-12-30'] },
+  caseResults: {
+    'stemi-anterior': {
+      caseId: 'stemi-anterior',
+      attempts: 1,
+      bestScore: 82,
+      lastScore: 82,
+      bestXp: 90,
+      firstCompletedAt: '2027-01-01T10:00:00Z',
+      lastPlayedAt: '2027-01-01T10:00:00Z',
+      zeroOverTesting: false,
+      perfect: false,
+      safeManagement: true,
+    },
+  },
+  cardProgress: {},
+  cardsReviewedTotal: 5,
+  mcqStats: { 'stemi-anterior::m1': { attempts: 2, correct: 1, lastCorrect: true, lastAnsweredAt: '2027-01-01T10:00:00Z' } },
+  modules: [{ id: 'mod-1', name: 'Cards', caseIds: ['stemi-anterior'], createdAt: '2027-01-01T00:00:00Z', updatedAt: '2027-01-01T00:00:00Z' }],
+  bookmarks: [{ id: 'bm-1', caseId: 'stemi-anterior', caseTitle: 'STEMI', kind: 'keyPoint', text: 'Door to balloon < 90 min', createdAt: '2027-01-01T10:00:00Z' }],
+  trophies: { first_case: '2027-01-01T10:00:00Z' },
+  league: { tier: 0, weekStart: '2026-12-28', lastResult: null },
+  leaguePromotions: 0,
+  xpLog: { '2027-01-01': 90 },
+  lastPlayedCaseId: 'stemi-anterior',
+  recentCaseIds: ['stemi-anterior'],
+  ownedCosmetics: ['badge-1'],
+  equippedBadge: 'badge-1',
+  purchasesCount: 1,
+  settings: {
+    themeMode: 'dark',
+    hapticsEnabled: true,
+    dailyGoalXp: 60,
+    displayName: 'Dr. Local',
+    githubRepo: 'augustcoding/cardiopulse',
+    lastGithubSyncAt: null,
+    aiChat: {
+      provider: 'gemini',
+      apiKey: 'SECRET-NEVER-UPLOAD',
+      model: 'gemini-flash-latest',
+      customEndpoint: '',
+    },
+  },
+});
+check(
+  'buildCloudProgressSnapshot strictly strips AI API keys',
+  !JSON.stringify(localSnap).includes('SECRET-NEVER-UPLOAD') && !('aiChat' in localSnap.settings),
+);
+
+const remoteSnap = {
+  ...localSnap,
+  xp: 310,
+  coins: 60,
+  cardsReviewedTotal: 9,
+  streak: { current: 4, longest: 4, lastActiveDate: '2027-01-03', freezes: 0, freezesUsedTotal: 1, frozenDates: ['2027-01-01'] },
+  caseResults: {
+    'stemi-anterior': {
+      ...localSnap.caseResults['stemi-anterior']!,
+      attempts: 2,
+      bestScore: 95,
+      lastScore: 95,
+      lastPlayedAt: '2027-01-02T10:00:00Z',
+    },
+    'pe-massive': {
+      caseId: 'pe-massive',
+      attempts: 1,
+      bestScore: 76,
+      lastScore: 76,
+      bestXp: 85,
+      firstCompletedAt: '2027-01-02T12:00:00Z',
+      lastPlayedAt: '2027-01-02T12:00:00Z',
+      zeroOverTesting: true,
+      perfect: false,
+      safeManagement: true,
+    },
+  },
+  trophies: { first_case: '2027-01-02T00:00:00Z', perfect_steward: '2027-01-02T12:00:00Z' },
+  bookmarks: [{ id: 'bm-2', caseId: 'pe-massive', caseTitle: 'PE', kind: 'pitfall' as const, text: 'Avoid delay in shock', createdAt: '2027-01-02T12:00:00Z' }],
+  xpLog: { '2027-01-01': 120, '2027-01-02': 85 },
+};
+const mergedSnap = mergeProgressSnapshots(localSnap, remoteSnap);
+eq('mergeProgressSnapshots keeps max XP', mergedSnap.xp, 310);
+eq('mergeProgressSnapshots keeps max coins', mergedSnap.coins, 80);
+eq('mergeProgressSnapshots keeps max cardsReviewedTotal', mergedSnap.cardsReviewedTotal, 9);
+eq('mergeProgressSnapshots keeps bestScore across devices', mergedSnap.caseResults['stemi-anterior']?.bestScore, 95);
+check('mergeProgressSnapshots unions caseResults', Boolean(mergedSnap.caseResults['pe-massive']));
+eq('mergeProgressSnapshots unions trophies', Object.keys(mergedSnap.trophies).length, 2);
+eq('mergeProgressSnapshots keeps earliest trophy unlock', mergedSnap.trophies.first_case, '2027-01-01T10:00:00Z');
+eq('mergeProgressSnapshots unions bookmarks', mergedSnap.bookmarks.length, 2);
+eq('mergeProgressSnapshots takes max xpLog per day', mergedSnap.xpLog['2027-01-01'], 120);
+eq('mergeProgressSnapshots preserves newer streak', mergedSnap.streak.current, 4);
+eq('mergeProgressSnapshots preserves max longest streak', mergedSnap.streak.longest, 5);
+
+eq('slugifyCaseId converts title cleanly', slugifyCaseId('Acute Pericarditis: Post-Viral!'), 'acute-pericarditis-post-viral');
+const blankTemplate = createBlankCaseTemplate('admin-test-case');
+const blankValidation = validateAdminCaseDraft(blankTemplate, ids);
+check(
+  'createBlankCaseTemplate passes validateAdminCaseDraft cleanly',
+  blankValidation.ok,
+  [...blankValidation.errors, ...blankValidation.clueIssues].join(' | '),
+);
+const clueyTemplate = clone(blankTemplate);
+clueyTemplate.management[0]!.label = 'Sublingual nitroglycerin only if SBP > 90';
+const clueyValidation = validateAdminCaseDraft(clueyTemplate, ids);
+check('validateAdminCaseDraft catches anti-clueing leaks', !clueyValidation.ok && clueyValidation.clueIssues.length > 0);
+const overwriteValidation = validateAdminCaseDraft(
+  { ...blankTemplate, id: stemi.id },
+  ids,
+  stemi.id,
+);
+check('validateAdminCaseDraft allows editingCaseId overwrite', overwriteValidation.ok);
+
+const migrationPath = path.resolve(process.cwd(), 'supabase', 'migrations', '001_cardiopulse_backend.sql');
+check('Supabase migration file exists', fs.existsSync(migrationPath));
+if (fs.existsSync(migrationPath)) {
+  const migSql = fs.readFileSync(migrationPath, 'utf8');
+  check('migration enables RLS on profiles', /alter table public\.profiles enable row level security/i.test(migSql));
+  check('migration enables RLS on user_progress', /alter table public\.user_progress enable row level security/i.test(migSql));
+  check('migration enables RLS on cloud_cases', /alter table public\.cloud_cases enable row level security/i.test(migSql));
+  check('migration creates clinical-images bucket', migSql.includes("'clinical-images'"));
 }
 
 // ============================================================ brand-hygiene check

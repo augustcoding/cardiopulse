@@ -70,6 +70,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -104,10 +106,10 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Pulse Consult Case Companion**: Pulse Consult now follows you across all 5 steps of every clinical case via a persistent **Consult** button beside **Chart**. Ask about unfamiliar medical terms, discuss ordered results, or brainstorm ideas with verified PubMed / Europe PMC sources — with strict **No-Spoiler Tutor** protection during Steps 1–4 (hides diagnoses, un-ordered tests, and unrevealed image reports) and full **Case Debrief** mode at Step 5
-            - **Zero Answer-Clueing Across All 29 Cases**: Every clinical decision, investigation order, diagnosis option, and comorbidity reads like a clean EMR order or clinical entity with full guideline thresholds & rationales in Step 5 Review
-            - **Pulse Consult Model Dropdown Picker**: Curated presets + one-tap **Fetch live models** from your provider API key
-            - **Interactive Clinical Imaging (X-Ray, ECG, CT, Ultrasound, Echo, Endoscopy)**: 26 verified open-license medical images bundled offline with the Interpret-First dark lightbox viewer
+            - **Cloud Account & Progress Sync (Supabase)**: Sign in with Email & Password under **Profile → Cloud Account & Sync** to back up and losslessly merge your XP, streaks, case scores, flashcards, MCQs, bookmarks, trophies, and custom modules (personal AI API keys stay strictly on-device)
+            - **Admin Case Studio**: Admin accounts get a full-screen **Admin Case Studio** with a guided form builder, raw JSON editor, direct clinical image uploads to Supabase Storage (`clinical-images`), live schema + zero answer-clueing validation, and Draft / Publish cloud case management
+            - **Pulse Consult Case Companion**: Follows you across all 5 steps of every clinical case with No-Spoiler Tutor mode (Steps 1–4) and Case Debrief mode (Step 5)
+            - **Interactive Clinical Imaging & Zero Answer-Clueing**: 26 verified open-license medical images bundled offline + clean EMR-style orders across all 29 cases
 
             ### Core Highlights
             - 100% offline by default — zero background network calls, no account, no ads

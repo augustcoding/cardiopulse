@@ -7,6 +7,7 @@ import { MAX_FREEZES, STREAK_FREEZE_COST, recordStreakActivity, reconcileStreak 
 import { addDaysKey, getWeekStartKey, todayKey } from '@/utils/date';
 import { COSMETIC_MAP } from '@/data/shop';
 import { SEED_CASES, flattenCases } from '@/data/seedCases';
+import type { CloudProgressSnapshot } from '@/engine/cloudSync';
 import { DEFAULT_GITHUB_REPO, normalizeGithubRepo } from '@/engine/githubSync';
 import { DEFAULT_AI_CHAT_SETTINGS } from '@/engine/medicalChat';
 import { buildCaseResult } from '@/engine/scoring';
@@ -73,6 +74,8 @@ interface DataState {
   leaguePromotions: number;
   xpLog: Record<string, number>;
   customCases: ClinicalCase[];
+  cloudCases: ClinicalCase[];
+  lastCloudSyncAt: string | null;
   lastPlayedCaseId: string | null;
   recentCaseIds: string[];
   ownedCosmetics: string[];
@@ -107,9 +110,11 @@ export interface AppStore extends DataState {
   buyCosmetic: (id: string) => PurchaseResult;
   equipBadge: (id: string | null) => void;
 
-  // case bank
+  // case bank & cloud sync
   addCustomCases: (cases: ClinicalCase[]) => void;
   removeCustomCase: (id: string) => void;
+  setCloudCases: (cases: ClinicalCase[]) => void;
+  applyCloudProgress: (snapshot: CloudProgressSnapshot, syncedAtIso?: string) => void;
 
   // settings & reset
   setThemeMode: (mode: Settings['themeMode']) => void;
@@ -145,6 +150,8 @@ export function createInitialData(): DataState {
     leaguePromotions: 0,
     xpLog: {},
     customCases: [],
+    cloudCases: [],
+    lastCloudSyncAt: null,
     lastPlayedCaseId: null,
     recentCaseIds: [],
     ownedCosmetics: [],
@@ -251,7 +258,7 @@ export const useAppStore = create<AppStore>()(
       hydrated: false,
 
       // ------------------------------------------------------------------ selectors
-      getAllCases: () => flattenCases([...SEED_CASES, ...get().customCases]),
+      getAllCases: () => selectAllCases(get().customCases, get().cloudCases),
       getCaseById: (id) => get().getAllCases().find((c) => c.id === id),
       getOwnedCaseIds: () => get().getAllCases().map((c) => c.id),
 
@@ -483,9 +490,51 @@ export const useAppStore = create<AppStore>()(
         set({ equippedBadge: id });
       },
 
-      // ------------------------------------------------------------------ case bank
+      // ------------------------------------------------------------------ case bank & cloud sync
       addCustomCases: (cases) => {
         set({ customCases: [...get().customCases, ...cases] });
+        get().evaluateTrophies();
+      },
+
+      setCloudCases: (cases) => {
+        set({ cloudCases: cases });
+        get().evaluateTrophies();
+      },
+
+      applyCloudProgress: (snapshot, syncedAtIso = new Date().toISOString()) => {
+        const s = get();
+        set({
+          xp: snapshot.xp,
+          coins: snapshot.coins,
+          lifetimeXp: snapshot.lifetimeXp,
+          lifetimeCoins: snapshot.lifetimeCoins,
+          streak: snapshot.streak,
+          caseResults: snapshot.caseResults,
+          cardProgress: snapshot.cardProgress,
+          cardsReviewedTotal: snapshot.cardsReviewedTotal,
+          mcqStats: snapshot.mcqStats,
+          modules: snapshot.modules,
+          bookmarks: snapshot.bookmarks,
+          trophies: snapshot.trophies,
+          league: snapshot.league,
+          leaguePromotions: snapshot.leaguePromotions,
+          xpLog: snapshot.xpLog,
+          lastPlayedCaseId: snapshot.lastPlayedCaseId,
+          recentCaseIds: snapshot.recentCaseIds,
+          ownedCosmetics: snapshot.ownedCosmetics,
+          equippedBadge: snapshot.equippedBadge,
+          purchasesCount: snapshot.purchasesCount,
+          lastCloudSyncAt: syncedAtIso,
+          settings: {
+            ...s.settings,
+            themeMode: snapshot.settings.themeMode,
+            hapticsEnabled: snapshot.settings.hapticsEnabled,
+            dailyGoalXp: snapshot.settings.dailyGoalXp,
+            displayName: snapshot.settings.displayName || s.settings.displayName,
+            githubRepo: snapshot.settings.githubRepo || s.settings.githubRepo,
+          },
+        });
+        get().syncWithClock();
         get().evaluateTrophies();
       },
 
@@ -588,8 +637,10 @@ export const useAppStore = create<AppStore>()(
           ownedCosmetics: fresh.ownedCosmetics,
           equippedBadge: fresh.equippedBadge,
           purchasesCount: fresh.purchasesCount,
-          // keep imported cases, chat history, and user settings
+          // keep imported cases, cloud cases, chat history, and user settings
           customCases: s.customCases,
+          cloudCases: s.cloudCases,
+          lastCloudSyncAt: s.lastCloudSyncAt,
           chatMessages: s.chatMessages,
           settings: s.settings,
         });
@@ -599,7 +650,7 @@ export const useAppStore = create<AppStore>()(
       // ------------------------------------------------------------------ trophies
       evaluateTrophies: (justCompleted) => {
         const s = get();
-        const allCases = flattenCases([...SEED_CASES, ...s.customCases]);
+        const allCases = selectAllCases(s.customCases, s.cloudCases);
         let mcqsCorrect = 0;
         let mcqsAnswered = 0;
         for (const stat of Object.values(s.mcqStats)) {
@@ -639,6 +690,8 @@ export const useAppStore = create<AppStore>()(
         return {
           ...currentState,
           ...persisted,
+          cloudCases: Array.isArray(persisted.cloudCases) ? persisted.cloudCases : currentState.cloudCases,
+          lastCloudSyncAt: typeof persisted.lastCloudSyncAt === 'string' ? persisted.lastCloudSyncAt : currentState.lastCloudSyncAt,
           chatMessages: Array.isArray(persisted.chatMessages) ? persisted.chatMessages : currentState.chatMessages,
           settings: {
             ...currentState.settings,
@@ -669,6 +722,8 @@ export const useAppStore = create<AppStore>()(
           leaguePromotions,
           xpLog,
           customCases,
+          cloudCases,
+          lastCloudSyncAt,
           lastPlayedCaseId,
           recentCaseIds,
           ownedCosmetics,
@@ -694,6 +749,8 @@ export const useAppStore = create<AppStore>()(
           leaguePromotions,
           xpLog,
           customCases,
+          cloudCases,
+          lastCloudSyncAt,
           lastPlayedCaseId,
           recentCaseIds,
           ownedCosmetics,
@@ -718,15 +775,26 @@ export const useAppStore = create<AppStore>()(
   ),
 );
 
-/** Flattened case list for a set of custom cases (used by selectors built on `customCases`). */
-export function selectAllCases(customCases: ClinicalCase[]): ClinicalCase[] {
-  return flattenCases([...SEED_CASES, ...customCases]);
+/** Flattened deduplicated case list: seed → cloud → local custom cases. */
+export function selectAllCases(
+  customCases: readonly ClinicalCase[],
+  cloudCases: readonly ClinicalCase[] = [],
+): ClinicalCase[] {
+  const seen = new Set<string>();
+  const roots: ClinicalCase[] = [];
+  for (const c of [...SEED_CASES, ...cloudCases, ...customCases]) {
+    if (seen.has(c.id)) continue;
+    seen.add(c.id);
+    roots.push(c);
+  }
+  return flattenCases(roots);
 }
 
-/** Memoized hook returning every case (seed + custom + follow-ups). */
+/** Memoized hook returning every case (seed + cloud + custom + follow-ups). */
 export function useAllCases(): ClinicalCase[] {
   const customCases = useAppStore((s) => s.customCases);
-  return useMemo(() => selectAllCases(customCases), [customCases]);
+  const cloudCases = useAppStore((s) => s.cloudCases);
+  return useMemo(() => selectAllCases(customCases, cloudCases), [customCases, cloudCases]);
 }
 
 /** Memoized hook returning all root cases (excluding nested follow-ups). */

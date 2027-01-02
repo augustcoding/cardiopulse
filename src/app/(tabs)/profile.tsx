@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CaseImporter } from '@/components/profile/CaseImporter';
+import { CloudAccountSection } from '@/components/profile/CloudAccountSection';
 import { LeagueCard } from '@/components/profile/LeagueCard';
 import { RankLadder } from '@/components/profile/RankLadder';
 import { SettingsSection } from '@/components/profile/SettingsSection';
@@ -105,7 +106,7 @@ export default function ProfileScreen(): React.JSX.Element {
         <View>
           <AppText variant="title">Profile & Progress</AppText>
           <AppText variant="small" color={colors.textSecondary} style={{ marginTop: 2 }}>
-            Your clinical journey, trophies and weekly league — all stored on this device.
+            Your clinical journey, cloud sync, trophies and weekly league.
           </AppText>
         </View>
 
@@ -147,6 +148,12 @@ export default function ProfileScreen(): React.JSX.Element {
             <StatTile icon="school" label="MASTERED" value={`${masteredRoots}/${totalRoots}`} color={colors.primary} soft={colors.primarySoft} />
           </View>
         </Card>
+
+        {/* ------------------------------------------------------------ Cloud Account & Admin Studio */}
+        <View>
+          <SectionHeader title="Cloud Account & Sync" subtitle="Sign in to sync progress, published cases and admin studio" />
+          <CloudAccountSection />
+        </View>
 
         {/* ------------------------------------------------------------ Rank ladder */}
         <View>
