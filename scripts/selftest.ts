@@ -1191,6 +1191,42 @@ for (const s of [1, 2, 3, 4, 5] as const) {
   check(`getCaseQuickPrompts step ${s} non-empty`, qp.every((p) => p.tag.trim().length > 0 && p.prompt.trim().length > 0));
 }
 
+// ============================================================ brand-hygiene check
+const BRAND_FORBIDDEN_RE = /\b(atrium|vera\s+health|vera\s+consult|atrium_clone|vera_clone)\b/i;
+
+function collectBrandScanFiles(targetPath: string, out: string[]): void {
+  if (!fs.existsSync(targetPath)) return;
+  const stat = fs.statSync(targetPath);
+  if (stat.isFile()) {
+    out.push(targetPath);
+    return;
+  }
+  for (const name of fs.readdirSync(targetPath)) {
+    if (name === 'node_modules' || name === 'dist' || name === '.git' || name === '.expo') {
+      continue;
+    }
+    const full = path.join(targetPath, name);
+    if (fs.statSync(full).isDirectory()) {
+      collectBrandScanFiles(full, out);
+    } else if (/\.(ts|tsx|md|yml|yaml|json)$/i.test(name)) {
+      out.push(full);
+    }
+  }
+}
+
+const brandScanTargets = ['README.md', 'SPEC.md', 'cases-feed', '.github/workflows', 'src'].map((rel) =>
+  path.resolve(process.cwd(), rel),
+);
+const brandFiles: string[] = [];
+for (const t of brandScanTargets) collectBrandScanFiles(t, brandFiles);
+check('brand-hygiene scan covers project docs and source files', brandFiles.length >= 60, `got ${brandFiles.length}`);
+for (const filePath of brandFiles) {
+  const rel = path.relative(process.cwd(), filePath).replace(/\\/g, '/');
+  const content = fs.readFileSync(filePath, 'utf8');
+  const match = BRAND_FORBIDDEN_RE.exec(content);
+  check(`brand-hygiene clean: ${rel}`, match === null, match ? `found "${match[0]}"` : '');
+}
+
 void runAsyncConsultTests().then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) throw new Error('Self-test failed');

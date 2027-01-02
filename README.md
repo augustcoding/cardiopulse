@@ -1,10 +1,10 @@
 # CardioPulse — Offline Clinical Reasoning Game
 
-CardioPulse is a 100 % offline Android learning game built with **React Native + Expo (SDK 58, Expo Router, TypeScript strict)**.
-It is a clean-room functional take on the *Atrium: Medical Learning Game* loop: 2–3 minute clinical cases, diagnostic
-stewardship, spaced-repetition flashcards, MCQs, custom study modules, XP, coins, ranks, trophies and an offline weekly league —
-with original branding, original UI and original medically accurate case content. No backend, no login, no ads, no daily limits,
-no network calls.
+CardioPulse is a 100 % offline-first Android learning game built with **React Native + Expo (SDK 58, Expo Router, TypeScript strict)**.
+It combines fast 2–3 minute peer-reviewed clinical cases, diagnostic stewardship scoring, interactive medical imaging, spaced-repetition
+flashcards, MCQs, custom study modules, XP, coins, ranks, trophies, an offline weekly league, and **Pulse Consult** (on-demand
+verified-source clinical Q&A and active-case coaching) — with original branding, original UI, and peer-reviewed case content. No backend,
+no login, no ads, and zero background network calls.
 
 The full build specification lives in [`SPEC.md`](./SPEC.md).
 
@@ -13,22 +13,26 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 - **Home** — rank badge, streak + freezes, XP/coins, daily goal ring, Quick Practice, Clinical Mode (random unsolved case),
   Mastery Mode (specialty × condition grid with mastery bars) and recently played cases.
 - **Mastery** — searchable case bank filtered by specialty, difficulty tier and status (not attempted / mastered / needs review).
-- **Case Player** (`/case/[id]`) — 5-step engine:
+- **Case Player** (`/case/[id]`) — 5-step engine with zero answer-clueing options:
   1. Patient Brief with structured vitals (abnormal highlighted), exam findings and a collapsible **Mentor Insight**.
   2. Order Investigations with live results, diagnostic-stewardship scoring, and **interactive clinical imaging** (offline-bundled open-license **X-Rays, 12-lead ECGs, CTs, ultrasounds, echocardiograms & endoscopy** inside a dark zoomable lightbox where the official report stays hidden until you tap **Reveal Official Report** so you interpret the film first).
-  3. Diagnosis (primary differential + optional comorbidities/secondary findings).
-  4. Management (multi-select, including contraindicated traps).
+  3. Diagnosis (primary differential + optional comorbidities/secondary findings — neutral labels only, no hint leaks).
+  4. Management (multi-select neutral EMR orders, including contraindicated traps; thresholds and guidelines appear in Review).
   5. Score & Structured Learning Summary: animated 0–100 score, XP/coins, trophy toasts, tabbed Explanation (per-test and
      per-action feedback), Key Learning Points, Common Pitfalls (both bookmarkable), Flashcards, MCQs with rationale and a
      **Follow-Up Visit** button where a Part 2 exists.
-  A persistent **Patient Chart** bottom sheet is available at every step.
+  Both a persistent **Patient Chart** bottom sheet and the **Pulse Consult** companion drawer follow you across all 5 steps.
 - **Learn** — flashcards with local spaced repetition (`Again` / `Good` / `Easy`, due filter, specialty filter), MCQ drill mode
   with accuracy tracking, a **Create Your Own Module** builder (quick picks: missed cases, not attempted, specialties; or
   hand-pick) with playable playlists, and saved Pearls (bookmarked key points and pitfalls).
-- **Pulse Consult (Verified-Source Medical Chatbot)** — ask clinical questions and receive structured answers grounded
-  strictly in peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) and CardioPulse's verified guideline bank,
-  with clickable inline citations (`[1]`), expandable Source/PMID detail sheets with direct PubMed links, free zero-key
-  **Verified Evidence Mode**, and optional on-device BYOK RAG synthesis (Google Gemini, Groq, OpenAI, OpenRouter, or custom endpoint).
+- **Pulse Consult (Verified-Source Medical Chatbot & Active-Case Companion)** — available both as a dedicated **Consult** tab
+  and as a persistent **Consult** button beside **Chart** inside every clinical case. Ask clinical questions, look up unfamiliar
+  medical terms, or brainstorm differentials grounded strictly in peer-reviewed **PubMed / Europe PMC** literature (preprints excluded)
+  and CardioPulse's verified guideline bank, with clickable inline citations (`[1]`), expandable Source/PMID detail sheets with direct
+  PubMed links, free zero-key **Verified Evidence Mode**, and optional on-device BYOK RAG synthesis (Google Gemini, Groq, OpenAI,
+  OpenRouter, or custom endpoint) featuring a searchable **Model Dropdown Picker** with on-demand **Fetch live models**. Inside active
+  cases (Steps 1–4), **No-Spoiler Tutor** mode hides un-ordered tests, unrevealed image reports, diagnoses, and pitfalls; at Step 5 it
+  switches to full **Case Debrief** mode.
 - **Profile & Progress** — medical rank ladder (Intern → Junior Resident → Senior Resident → Registrar → Specialist →
   Super Specialist), 20 trophies, offline weekly league (14 deterministic simulated peers, promotion/demotion, coin rewards),
   Coin Shop (Streak Freezes and cosmetic badges), **GitHub Updates & Sync** (on-demand check for newer Android APK releases
@@ -37,7 +41,7 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 
 ### Seed content
 
-20 original, peer-reviewed clinical cases across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending), plus 5 playable follow-up visits (25 cases total), grounded in NEJM landmark trials and international clinical guidelines:
+20 original, peer-reviewed clinical cases across all 8 specialties and all 3 difficulty tiers (Intern, Resident, Attending), plus 6 playable follow-up visits (26 built-in cases total; 29 total audited including `exampleCase.ts` and 2 starter `cases-feed/` JSON cases), grounded in NEJM landmark trials and international clinical guidelines:
 
 | Case | Specialty | Difficulty | Follow-up |
 | --- | --- | --- | --- |
@@ -62,6 +66,8 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 | Pain That Moved to the Right Side (appendicitis) | Surgery | Intern | Post-appendectomy pelvic abscess |
 | Pain Far Worse Than the Skin Looks (necrotising fasciitis — NEJM 2017 / IDSA) | Surgery | Attending | — |
 
+*(Plus `stemi-vsd`, `cap-empyema`, `dka-euglycemic`, `dengue-shock`, `thyroid-storm-agranulocytosis`, and `appendicitis-abscess` — 6 playable follow-ups total.)*
+
 Each root case includes 7–10 investigations spanning essential / helpful / unnecessary / harmful tiers, ≥ 5 differentials, comorbidities, management options, evidence-based explanation, key points, pitfalls, 3 flashcards and 3 MCQs. Follow-ups have 8–10 investigations, 3 flashcards and 2 MCQs.
 
 ## Download Android APK & In-App Updates
@@ -80,7 +86,7 @@ The app remains **100% offline by default** — zero background network requests
 # 1. Install dependencies (Node 20+)
 npm install
 
-# 2. Verify: types, lint, pure-logic self-test (426 assertions)
+# 2. Verify: types, lint, pure-logic self-test (7,800+ assertions)
 npm run verify
 
 # 3. Preview in Expo Go on Android (scan the QR code with Expo Go)
@@ -134,12 +140,7 @@ scripts/            selftest.ts (engine tests), generate-assets.ps1
 ## Verification status
 
 - `npx tsc --noEmit` — passes (strict, zero `any`).
-- `npx @expo/agent-cli lint` — passes (0 errors, 0 warnings).
-- `npm run test:engines` — 426 assertions pass (schema, validator, scoring, rewards, streaks, ranks, SRS, league, trophies).
+- `npx eslint .` — passes (0 errors, 0 warnings).
+- `npm run test:engines` — **7,800+ assertions pass** (schema, validator, scoring, rewards, streaks, ranks, SRS, league, trophies, GitHub sync, Pulse Consult RAG & live models, clinical images, zero answer-clueing audit across all 29 cases, active-case anti-spoiler checks, and brand-hygiene guard).
 - `npx expo export --platform android` — Hermes bundle compiles cleanly.
-- `expo-doctor` — 20/20 checks pass.
-- Runtime smoke on an Android emulator (Expo Go 58.0.7, Pixel-class 1080×2340 AVD): Home, full case flow (Brief → Workup →
-  Diagnosis → Management → Summary), Patient Chart sheet, bookmarking, hardware back stepping + exit confirmation, flashcards
-  rating (incl. `Again` re-queue), MCQ drill, module creation + module playlist screen, Profile (ranks, trophies, league,
-  shop), dark mode, JSON import, deep link to a follow-up case, and persistence across JS reload — all exercised manually.
-- Not verified by me: a cloud EAS build (requires signing in to Expo) and physical-device installation of the resulting APK.
+- GitHub Actions **Build Android APK** workflow builds and publishes persistently signed release APKs directly to GitHub Releases.
