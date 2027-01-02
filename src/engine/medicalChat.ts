@@ -104,7 +104,7 @@ export function formatEvidenceContext(sources: readonly EvidenceSource[]): strin
     .join('\n\n---\n\n');
 }
 
-export const STRICT_VERIFIED_SYSTEM_PROMPT = `You are CardioPulse Clinical Consult, a point-of-care medical AI assistant modeled on Vera Health.
+export const STRICT_VERIFIED_SYSTEM_PROMPT = `You are Pulse Consult, CardioPulse's point-of-care evidence-based medical AI assistant.
 
 STRICT VERIFIED-SOURCE RULES (NON-NEGOTIABLE):
 1. Answer ONLY using facts explicitly supported by the numbered peer-reviewed sources provided in the Evidence Context.
@@ -285,7 +285,7 @@ export interface AskMedicalAssistantParams {
 }
 
 /**
- * End-to-end Vera Health–style verified clinical consult pipeline:
+ * End-to-end Pulse Consult verified clinical consult pipeline:
  * 1. Retrieves verified peer-reviewed literature (Europe PMC / PubMed) + verified local case bank.
  * 2. Refuses to hallucinate if 0 verified sources exist.
  * 3. Synthesizes strictly cited clinical answers via configured BYOK LLM (or zero-key Verified Evidence Mode).

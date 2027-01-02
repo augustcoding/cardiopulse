@@ -870,7 +870,7 @@ function pickKeySentence(excerpt: string, queryTerms: readonly string[]): string
 }
 
 /**
- * Formats a Vera-style structured clinical answer purely from verified retrieved sources
+ * Formats a scannable clinical answer purely from verified retrieved sources
  * without needing any LLM API key.
  */
 export function buildVerifiedEvidenceAnswer(

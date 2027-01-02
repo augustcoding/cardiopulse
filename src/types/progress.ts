@@ -194,6 +194,6 @@ export interface Settings {
   githubRepo: string;
   /** ISO timestamp of the last manual GitHub sync check. */
   lastGithubSyncAt: string | null;
-  /** On-device Vera-style clinical consult AI provider configuration. */
+  /** On-device Pulse Consult AI provider configuration. */
   aiChat: AiChatSettings;
 }

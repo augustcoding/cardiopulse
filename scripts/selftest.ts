@@ -500,7 +500,7 @@ if (fs.existsSync(feedDir)) {
   }
 }
 
-// ============================================================ Vera Consult (verified medical RAG engine)
+// ============================================================ Pulse Consult (verified medical RAG engine)
 eq(
   'buildClinicalSearchQuery strips filler and keeps specific medical terms',
   buildClinicalSearchQuery('What is the first-line treatment for acute pulmonary embolism?'),

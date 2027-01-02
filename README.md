@@ -25,7 +25,7 @@ The full build specification lives in [`SPEC.md`](./SPEC.md).
 - **Learn** — flashcards with local spaced repetition (`Again` / `Good` / `Easy`, due filter, specialty filter), MCQ drill mode
   with accuracy tracking, a **Create Your Own Module** builder (quick picks: missed cases, not attempted, specialties; or
   hand-pick) with playable playlists, and saved Pearls (bookmarked key points and pitfalls).
-- **Consult (Vera Health–Style Verified Medical Chatbot)** — ask clinical questions and receive structured answers grounded
+- **Pulse Consult (Verified-Source Medical Chatbot)** — ask clinical questions and receive structured answers grounded
   strictly in peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) and CardioPulse's verified guideline bank,
   with clickable inline citations (`[1]`), expandable Source/PMID detail sheets with direct PubMed links, free zero-key
   **Verified Evidence Mode**, and optional on-device BYOK RAG synthesis (Google Gemini, Groq, OpenAI, OpenRouter, or custom endpoint).

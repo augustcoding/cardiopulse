@@ -67,6 +67,7 @@ export default function ConsultScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState('Searching PubMed & Europe PMC…');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialProvider, setSettingsInitialProvider] = useState<typeof aiChatSettings.provider | undefined>(undefined);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   const [activeSources, setActiveSources] = useState<readonly EvidenceSource[]>([]);
@@ -79,6 +80,12 @@ export default function ConsultScreen(): React.JSX.Element {
     (aiChatSettings.provider === 'custom'
       ? aiChatSettings.customEndpoint.trim().length > 0
       : aiChatSettings.apiKey.trim().length > 0);
+
+  const openEngineSettings = (preferredProvider?: typeof aiChatSettings.provider): void => {
+    haptics.tap();
+    setSettingsInitialProvider(preferredProvider);
+    setSettingsOpen(true);
+  };
 
   const openSource = (sources: readonly EvidenceSource[], index: number): void => {
     setActiveSources(sources);
@@ -313,25 +320,40 @@ export default function ConsultScreen(): React.JSX.Element {
           <IconBadge name="shield-checkmark" size={38} iconSize={20} color={colors.primary} soft={colors.primarySoft} />
           <View style={{ marginLeft: spacing.sm + 2, flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <AppText variant="subheading">Vera Consult</AppText>
+              <AppText variant="subheading">Pulse Consult</AppText>
               <Pill label="Verified Only" tone="success" />
             </View>
             <Pressable
-              onPress={() => {
-                haptics.tap();
-                setSettingsOpen(true);
-              }}
+              onPress={() => openEngineSettings()}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}
             >
               <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-                {isLlmActive ? `${providerMeta.shortLabel} (${resolveModelName(aiChatSettings)})` : 'PubMed & Europe PMC Evidence Mode'}
+                {isLlmActive ? `${providerMeta.shortLabel} (${resolveModelName(aiChatSettings)})` : 'Evidence Mode · Tap to paste Gemini API key'}
               </AppText>
               <Ionicons name="chevron-down" size={12} color={colors.textMuted} />
             </Pressable>
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {!isLlmActive ? (
+            <Pressable
+              onPress={() => openEngineSettings('gemini')}
+              style={({ pressed }) => [
+                styles.apiKeyBtn,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primary,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="key-outline" size={13} color={colors.primarySoftText} />
+              <AppText variant="caption" color={colors.primarySoftText} style={{ fontWeight: '700', marginLeft: 4 }}>
+                API Key
+              </AppText>
+            </Pressable>
+          ) : null}
           {chatMessages.length > 0 ? (
             <IconButton
               name="create-outline"
@@ -344,7 +366,7 @@ export default function ConsultScreen(): React.JSX.Element {
           ) : null}
           <IconButton
             name="options-outline"
-            onPress={() => setSettingsOpen(true)}
+            onPress={() => openEngineSettings()}
             accessibilityLabel="Configure AI provider"
             size={34}
             iconSize={18}
@@ -363,7 +385,7 @@ export default function ConsultScreen(): React.JSX.Element {
             <Card style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
               <IconBadge name="library-outline" size={52} iconSize={26} color={colors.primary} soft={colors.primarySoft} />
               <AppText variant="heading" align="center" style={{ marginTop: spacing.md }}>
-                Evidence-Only Medical Consult
+                Pulse Consult
               </AppText>
               <AppText variant="small" color={colors.textSecondary} align="center" style={{ marginTop: spacing.xs, maxWidth: 320 }}>
                 Ask any clinical question. Every response is strictly grounded in live peer-reviewed PubMed & Europe PMC literature (preprints excluded) with clickable inline citations.
@@ -374,6 +396,31 @@ export default function ConsultScreen(): React.JSX.Element {
                 <Pill label="Inline Citations [1]" tone="success" icon="link-outline" />
               </View>
             </Card>
+
+            {!isLlmActive ? (
+              <Pressable
+                onPress={() => openEngineSettings('gemini')}
+                style={({ pressed }) => [
+                  styles.upgradeHint,
+                  {
+                    backgroundColor: colors.accentSoft,
+                    borderColor: colors.accent,
+                    opacity: pressed ? 0.82 : 1,
+                  },
+                ]}
+              >
+                <IconBadge name="key-outline" size={34} iconSize={17} color={colors.accent} soft={colors.surface} />
+                <View style={{ flex: 1, marginLeft: spacing.sm + 2 }}>
+                  <AppText variant="smallStrong" color={colors.accentText}>
+                    Paste your Gemini API Key
+                  </AppText>
+                  <AppText variant="caption" color={colors.accentText} style={{ marginTop: 2 }}>
+                    Tap here to paste a free Google Gemini key (with one-tap Paste) for conversational cited answers, or ask now in free Evidence Mode.
+                  </AppText>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+              </Pressable>
+            ) : null}
 
             <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
               <AppText variant="label" color={colors.textSecondary}>
@@ -408,27 +455,6 @@ export default function ConsultScreen(): React.JSX.Element {
                 </Pressable>
               ))}
             </View>
-
-            {!isLlmActive ? (
-              <Pressable
-                onPress={() => {
-                  haptics.tap();
-                  setSettingsOpen(true);
-                }}
-                style={[styles.upgradeHint, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}
-              >
-                <Ionicons name="sparkles-outline" size={17} color={colors.accent} />
-                <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                  <AppText variant="smallStrong" color={colors.accentText}>
-                    Want conversational Vera-style synthesis?
-                  </AppText>
-                  <AppText variant="caption" color={colors.accentText} style={{ marginTop: 2 }}>
-                    Works free right now in Evidence Mode — or tap here to add a free Google Gemini / Groq API key for natural cited clinical summaries.
-                  </AppText>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.accent} />
-              </Pressable>
-            ) : null}
           </ScrollView>
         ) : (
           <FlatList
@@ -505,9 +531,10 @@ export default function ConsultScreen(): React.JSX.Element {
       />
 
       <AiSettingsSheet
-        key={settingsOpen ? 'open' : 'closed'}
+        key={`${settingsOpen ? 'open' : 'closed'}-${settingsInitialProvider ?? 'default'}`}
         visible={settingsOpen}
         settings={aiChatSettings}
+        initialProvider={settingsInitialProvider}
         onSave={setAiChatSettings}
         onClose={() => setSettingsOpen(false)}
       />
@@ -526,6 +553,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  apiKeyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm + 2,
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   emptyContainer: {
     padding: spacing.lg,

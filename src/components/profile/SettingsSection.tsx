@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Switch, View } from 'react-native';
 
-import { AppText, Button, Card, Chip, SegmentedControl, type SegmentOption } from '@/components/ui';
+import { AiSettingsSheet } from '@/components/consult/AiSettingsSheet';
+import { AppText, Button, Card, Chip, Pill, SegmentedControl, type SegmentOption } from '@/components/ui';
+import { getProviderMeta, resolveModelName } from '@/engine/medicalChat';
 import { DAILY_GOAL_OPTIONS, useAppStore } from '@/store/useAppStore';
 import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -19,7 +21,16 @@ export function SettingsSection(): React.JSX.Element {
   const settings = useAppStore((s) => s.settings);
   const setHapticsEnabled = useAppStore((s) => s.setHapticsEnabled);
   const setDailyGoalXp = useAppStore((s) => s.setDailyGoalXp);
+  const setAiChatSettings = useAppStore((s) => s.setAiChatSettings);
   const resetProgress = useAppStore((s) => s.resetProgress);
+  const [aiSheetOpen, setAiSheetOpen] = useState(false);
+
+  const aiMeta = getProviderMeta(settings.aiChat.provider);
+  const hasApiKey =
+    settings.aiChat.provider !== 'evidence_only' &&
+    (settings.aiChat.provider === 'custom'
+      ? settings.aiChat.customEndpoint.trim().length > 0
+      : settings.aiChat.apiKey.trim().length > 0);
 
   const confirmReset = (): void => {
     haptics.tap();
@@ -91,6 +102,31 @@ export function SettingsSection(): React.JSX.Element {
         </View>
       </Card>
 
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+            <Ionicons name="key-outline" size={20} color={colors.primary} />
+            <View style={{ flex: 1, marginLeft: spacing.sm }}>
+              <AppText variant="bodyStrong">Pulse Consult API Key</AppText>
+              <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: 2 }}>
+                {hasApiKey
+                  ? `${aiMeta.shortLabel} (${resolveModelName(settings.aiChat)}) configured`
+                  : 'Currently in free Evidence Mode — paste a Gemini API key for conversational RAG.'}
+              </AppText>
+            </View>
+          </View>
+          <Pill label={hasApiKey ? 'Active' : 'No Key'} tone={hasApiKey ? 'success' : 'neutral'} />
+        </View>
+        <Button
+          label={hasApiKey ? 'Manage API Key & Provider' : 'Paste Gemini API Key'}
+          icon="key-outline"
+          variant="secondary"
+          size="sm"
+          onPress={() => setAiSheetOpen(true)}
+          style={{ marginTop: spacing.md }}
+        />
+      </Card>
+
       <Card style={{ borderColor: colors.danger }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Ionicons name="warning-outline" size={20} color={colors.danger} />
@@ -111,6 +147,14 @@ export function SettingsSection(): React.JSX.Element {
           style={{ marginTop: spacing.md }}
         />
       </Card>
+      <AiSettingsSheet
+        key={aiSheetOpen ? 'open' : 'closed'}
+        visible={aiSheetOpen}
+        settings={settings.aiChat}
+        initialProvider={hasApiKey ? settings.aiChat.provider : 'gemini'}
+        onSave={setAiChatSettings}
+        onClose={() => setAiSheetOpen(false)}
+      />
     </View>
   );
 }

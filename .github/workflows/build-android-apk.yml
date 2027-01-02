@@ -104,8 +104,8 @@ jobs:
             Download **`${{ steps.apk.outputs.apk_name }}`** below directly on your Android device and tap to install (enable *"Install unknown apps"* if prompted by Android).
 
             ### What's New in v${{ steps.apk.outputs.version }}
-            - **Vera Consult — Verified-Source Medical Chatbot** (`Consult` tab): ask clinical questions and receive scannable bedside answers grounded strictly in live peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) plus CardioPulse's verified case bank, with clickable inline citations (`[1]`, `[2]`), expandable Source/PMID detail sheets, and direct PubMed links
-            - **Free Zero-Key Evidence Mode + BYOK AI RAG**: works immediately out of the box with no API key, or connect your own free Google Gemini / Groq / OpenAI / OpenRouter / Custom endpoint key on-device for conversational cited synthesis
+            - **Pulse Consult — Verified-Source Medical Chatbot** (`Consult` tab): ask clinical questions and receive scannable bedside answers grounded strictly in live peer-reviewed **PubMed / Europe PMC** literature (preprints excluded) plus CardioPulse's verified case bank, with clickable inline citations (`[1]`, `[2]`), expandable Source/PMID detail sheets, and direct PubMed links
+            - **One-Tap Gemini API Key Paste & Free Evidence Mode**: paste your Google Gemini (or Groq / OpenAI / OpenRouter / Custom) API key directly via the prominent **API Key** button in Pulse Consult (or **Profile → Settings**) with one-tap clipboard paste — or use free zero-key Verified Evidence Mode immediately
             - **In-App Updates & GitHub Case Sync** (`Profile → GitHub Updates & Sync`) with persistent Android release signing so updates install cleanly without losing progress
 
             ### Core Highlights

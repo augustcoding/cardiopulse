@@ -19,7 +19,7 @@ interface SourceDetailSheetProps {
 }
 
 /**
- * Expandable Vera-style peer-reviewed source inspector showing PMID/DOI,
+ * Expandable peer-reviewed source inspector for Pulse Consult showing PMID/DOI,
  * journal tier, verified abstract excerpt, and direct PubMed / in-app links.
  */
 export function SourceDetailSheet({

@@ -47,7 +47,7 @@ function tokenizeInline(line: string, maxCitation: number): InlineToken[] {
 }
 
 /**
- * Renders Vera Health–style scannable clinical prose (headings, bold callouts,
+ * Renders Pulse Consult's scannable clinical prose (headings, bold callouts,
  * bullet lists) with interactive inline citation markers like [1] [2].
  */
 export function CitationText({ text, maxCitation, onPressCitation }: CitationTextProps): React.JSX.Element {
